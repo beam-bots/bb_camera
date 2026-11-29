@@ -22,11 +22,17 @@ HTTP transport or UI (`bb_liveview` and `bb_kino` do), and it does not modify
 
 ## The one invariant
 
-**No frame bytes on `BB.PubSub`, ever.** Not in events, not in errors, not in
-metadata. PubSub carries capture lifecycle only. A frame on a fan-out registry
-has no backpressure behind it, and one slow subscriber is enough to take a node
-down. `test/bb/camera/hub_test.exs` asserts this directly; if a change makes
-that test awkward, the change is wrong.
+**The hub never puts a frame on `BB.PubSub`.** Nor frame bytes in events, in
+errors, or in metadata: a camera publishes capture lifecycle only. A frame on a
+fan-out registry has no backpressure behind it, and one slow subscriber is
+enough to take a node down. `test/bb/camera/hub_test.exs` asserts this
+directly; if a change makes that test awkward, the change is wrong.
+
+A frame *is* a `BB.Message` - payload `BB.Message.Camera.Frame`, capture time
+and node in the envelope, the camera's name as `frame_id` - so another
+subsystem could publish or serialise one, and that is a deliberate
+possibility, not an oversight. A recorder or a bridge that does it owns the
+bounding. Nothing in this package does it.
 
 ## Design decisions worth not re-litigating
 
@@ -113,9 +119,17 @@ that test awkward, the change is wrong.
   packed. Encoded formats - JPEG and interframe codecs alike - are refused at
   construction rather than carried, so no consumer decodes the same frame as
   every other, and dropping a stale frame can never cut an interframe stream
-  off from what it references. `Frame.new/1` refuses data whose size doesn't
-  match its format and dimensions, because raw pixels can't describe
-  themselves. See `BB.Camera.Format`.
+  off from what it references. `BB.Message.Camera.Frame`'s
+  `c:BB.Message.validate/1` refuses data whose size doesn't match its format
+  and dimensions, because raw pixels can't describe themselves, and every
+  route to a frame message goes through it. See `BB.Camera.Format`.
+- **A frame is a `BB.Message`, not a camera-specific struct.** There was a
+  `BB.Camera.Frame` that deliberately wasn't, and it meant estimators had to
+  accept arbitrary input types and read timestamps from wherever a source
+  said. As a message, a frame reaches an estimator like any other input, its
+  age is read from the envelope, and the driver supplies the capture time
+  through `BB.Message.new/4`'s `:monotonic_time` and `:wall_time`. What keeps
+  frames off `BB.PubSub` is the hub, not the type.
 - **`membrane_core` is an optional dependency**, and the source element is
   compiled only when it's loaded — Membrane constrains `decimal` to `~> 2.0`
   through `ratio`, which a robot not building a media pipeline shouldn't have

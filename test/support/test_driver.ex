@@ -34,7 +34,9 @@ defmodule BB.Camera.TestDriver do
 
   use BB.Camera
 
-  alias BB.Camera.{Format, Frame, Hub, StreamInfo}
+  alias BB.Camera.{Format, Hub, StreamInfo}
+  alias BB.Message
+  alias BB.Message.Camera.Frame
 
   @format {:raw, :I420}
   @width 64
@@ -104,7 +106,7 @@ defmodule BB.Camera.TestDriver do
 
   def handle_call({:test, :deliver, label}, _from, state) do
     frame =
-      Frame.new!(
+      Message.new!(Frame, List.last(state.bb.path),
         format: @format,
         width: @width,
         height: @height,

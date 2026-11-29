@@ -5,8 +5,10 @@
 defmodule BB.Camera.FormatTest do
   use ExUnit.Case, async: true
 
-  alias BB.Camera.{Format, Frame, StreamInfo}
+  alias BB.Camera.{Format, StreamInfo}
   alias BB.Error.Invalid.Camera.{FrameSizeMismatch, UnsupportedFormat}
+  alias BB.Message
+  alias BB.Message.Camera.Frame
 
   describe "what it carries" do
     test "raw frames decode independently" do
@@ -80,16 +82,39 @@ defmodule BB.Camera.FormatTest do
   describe "Frame" do
     test "builds when the data is exactly one frame" do
       data = :binary.copy(<<0>>, 12)
-      assert {:ok, %Frame{}} = Frame.new(format: {:raw, :I420}, width: 4, height: 2, data: data)
+
+      assert {:ok, %Message{frame_id: :eye, payload: %Frame{}}} =
+               Frame.new(:eye, format: {:raw, :I420}, width: 4, height: 2, data: data)
     end
 
     test "refuses data of the wrong size rather than misreading every pixel" do
       assert {:error, %FrameSizeMismatch{expected: 12, actual: 11}} =
-               Frame.new(
+               Frame.new(:eye,
                  format: {:raw, :I420},
                  width: 4,
                  height: 2,
                  data: :binary.copy(<<0>>, 11)
+               )
+    end
+
+    test "refuses data of the wrong size however the message is built" do
+      assert {:error, %FrameSizeMismatch{}} =
+               Message.new(
+                 Frame,
+                 :eye,
+                 [format: {:raw, :I420}, width: 4, height: 2, data: :binary.copy(<<0>>, 11)],
+                 monotonic_time: 0
+               )
+    end
+
+    test "carries the capture time it is given in its envelope" do
+      assert {:ok, %Message{monotonic_time: -5, wall_time: 7}} =
+               Message.new(
+                 Frame,
+                 :eye,
+                 [format: {:raw, :I420}, width: 4, height: 2, data: :binary.copy(<<0>>, 12)],
+                 monotonic_time: -5,
+                 wall_time: 7
                )
     end
   end

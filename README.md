@@ -32,17 +32,22 @@ topology do
 end
 ```
 
-## Frames don't go on PubSub
+## The hub never puts frames on PubSub
 
 Everything else in `bb` publishes its readings and lets subscribers sort it
 out. Cameras can't: a raw 1080p stream is close to a hundred megabytes a second, and a
 fan-out registry with no backpressure turns one slow subscriber into an
 unbounded mailbox and then into a dead node.
 
-So `BB.PubSub` carries camera *lifecycle* only — capture started and ended —
-and frames travel over a bounded interface served by one `BB.Camera.Hub` per
+So a camera publishes its *lifecycle* only — capture started and ended — and
+frames travel over a bounded interface served by one `BB.Camera.Hub` per
 camera. The split isn't an optimisation; it is what lets a robot keep running
 when a consumer stalls.
+
+A frame is still an ordinary `BB.Message`, with a `BB.Message.Camera.Frame`
+payload, so once a consumer has one it can go wherever a message can — into an
+estimator, a recorder, a bridge. Something that publishes or serialises frames
+takes on bounding them; the hub never does it.
 
 The hub is bounded at both ends. A driver hands frames over with a synchronous
 call, so one frame per driver is ever in flight. The hub keeps exactly one
@@ -66,7 +71,9 @@ Demand, for code with its own notion of backpressure:
 {:ok, subscription} = BB.Camera.subscribe(MyRobot, :eye)
 :ok = BB.Camera.request(subscription)
 receive do
-  {:bb_camera, ref, %BB.Camera.Frame{} = frame} when ref == subscription.ref -> frame
+  {:bb_camera, ref, %BB.Message{payload: %BB.Message.Camera.Frame{}} = frame}
+  when ref == subscription.ref ->
+    frame
 end
 ```
 

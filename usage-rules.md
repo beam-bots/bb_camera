@@ -16,11 +16,13 @@ cameras.
 
 ## Core principles
 
-1. **Frames never go on `BB.PubSub`.** It carries capture lifecycle
-   (`BB.Message.Camera.BeginCapture`, `EndCapture`) and periodic capture state
-   (`CaptureState`), and nothing else — not in events, not in errors, not in
-   metadata. A frame on a fan-out registry has no backpressure behind it, and
-   one slow subscriber is enough to take the node down.
+1. **The hub never puts a frame on `BB.PubSub`.** A camera publishes capture
+   lifecycle (`BB.Message.Camera.BeginCapture`, `EndCapture`) and periodic
+   capture state (`CaptureState`), and nothing else — no frame bytes in
+   events, errors or metadata. A frame on a fan-out registry has no
+   backpressure behind it, and one slow subscriber is enough to take the node
+   down. A frame is a `BB.Message`, so you *can* publish or serialise one you
+   hold; if you do, bounding it is your job.
 2. **A request yields exactly one frame, strictly newer than your last.** You
    cannot re-read the current frame. That is what stops a `next`-in-a-loop
    consumer spinning at CPU speed instead of capture rate.
@@ -83,8 +85,10 @@ distinctions matter for diagnostics, not for control flow.
 
 ## What a frame carries
 
-Beyond `data`, `width`, `height` and the timestamps, `BB.Camera.Frame` has
-fields the hub stamps that you get for free:
+A frame is a `BB.Message` whose payload is a `BB.Message.Camera.Frame`. The
+envelope carries the capture time (`monotonic_time`, `wall_time`), the
+capturing `node`, and the camera's name as `frame_id`. Beyond `data`, `width`
+and `height`, the payload has fields the hub stamps that you get for free:
 
 - `requested_frame_rate` / `measured_frame_rate` — what was asked for, and what
   the frames before this one actually did. Compare them; they are separate

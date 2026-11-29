@@ -6,10 +6,10 @@ defmodule BB.Camera.EstimatorSourceTest do
   use ExUnit.Case, async: false
 
   alias BB.Camera
-  alias BB.Camera.{Frame, Hub, Synthetic}
+  alias BB.Camera.{Hub, Synthetic}
   alias BB.Error.Hardware.Camera.CaptureFailed
   alias BB.Message
-  alias BB.Message.Camera.{BeginCapture, EndCapture}
+  alias BB.Message.Camera.{BeginCapture, EndCapture, Frame}
   alias BB.Test.RecordingEstimator
 
   @camera_path [:sensor, :head, :eye]
@@ -88,17 +88,17 @@ defmodule BB.Camera.EstimatorSourceTest do
       start_watched(WatchedCamera)
 
       :ok = Synthetic.capture_frame(WatchedCamera, :eye)
-      assert_receive {:received, :input, %Frame{sequence: 0}}
+      assert_receive {:received, :input, %Message{payload: %Frame{sequence: 0}}}
 
       :ok = Synthetic.capture_frame(WatchedCamera, :eye)
-      assert_receive {:received, :input, %Frame{sequence: 1}}
+      assert_receive {:received, :input, %Message{payload: %Frame{sequence: 1}}}
     end
 
     test "nothing is requested while handle_input is held, and the newest frame follows release" do
       estimator = start_watched(GatedCamera)
 
       :ok = Synthetic.capture_frame(GatedCamera, :eye)
-      assert_receive {:received, :holding, %Frame{sequence: 0}}
+      assert_receive {:received, :holding, %Message{payload: %Frame{sequence: 0}}}
 
       # Had the estimator asked for a frame while held, the hub would have sent
       # it each of these, and the first would be dispatched next.
@@ -106,12 +106,12 @@ defmodule BB.Camera.EstimatorSourceTest do
       :ok = Synthetic.capture_frame(GatedCamera, :eye)
 
       send(estimator, :release)
-      assert_receive {:received, :input, %Frame{sequence: 0}}
-      assert_receive {:received, :holding, %Frame{sequence: sequence}}
+      assert_receive {:received, :input, %Message{payload: %Frame{sequence: 0}}}
+      assert_receive {:received, :holding, %Message{payload: %Frame{sequence: sequence}}}
       assert sequence == 2
 
       send(estimator, :release)
-      assert_receive {:received, :input, %Frame{sequence: 2}}
+      assert_receive {:received, :input, %Message{payload: %Frame{sequence: 2}}}
     end
   end
 
@@ -136,7 +136,7 @@ defmodule BB.Camera.EstimatorSourceTest do
 
       :ok = Synthetic.capture_frame(LostCamera, :eye)
 
-      assert_receive {:received, :input, %Frame{}}
+      assert_receive {:received, :input, %Message{payload: %Frame{}}}
       assert_receive {:telemetry, :transition, %{from: :lost, to: :degraded, reason: :recovered}}
     end
   end
@@ -151,7 +151,7 @@ defmodule BB.Camera.EstimatorSourceTest do
       assert_receive {:bb, @camera_path, %Message{payload: %BeginCapture{}}}
 
       :ok = Synthetic.capture_frame(WatchedCamera, :eye)
-      assert_receive {:received, :input, %Frame{}}
+      assert_receive {:received, :input, %Message{payload: %Frame{}}}
     end
 
     test "a failed capture makes the estimator lost, and it recovers when the hub retries" do
@@ -170,7 +170,7 @@ defmodule BB.Camera.EstimatorSourceTest do
       assert_receive {:bb, @camera_path, %Message{payload: %BeginCapture{}}}
 
       :ok = Synthetic.capture_frame(WatchedCamera, :eye)
-      assert_receive {:received, :input, %Frame{}}
+      assert_receive {:received, :input, %Message{payload: %Frame{}}}
       assert_receive {:telemetry, :transition, %{from: :lost, to: :degraded, reason: :recovered}}
       assert BB.Process.whereis(WatchedCamera, :watcher) == estimator
     end
@@ -220,7 +220,7 @@ defmodule BB.Camera.EstimatorSourceTest do
     assert_receive {:bb, @camera_path, %Message{payload: %BeginCapture{}}}
 
     :ok = Synthetic.capture_frame(WatchedCamera, :eye)
-    assert_receive {:received, :input, %Frame{}}
+    assert_receive {:received, :input, %Message{payload: %Frame{}}}
 
     {:ok, new_hub} = Camera.hub(WatchedCamera, :eye)
     assert new_hub != old_hub

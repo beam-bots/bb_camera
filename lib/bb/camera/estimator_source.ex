@@ -7,8 +7,9 @@ defmodule BB.Camera.EstimatorSource do
   Delivers a camera's frames to the estimators nested inside it.
 
   Every camera names this as its `c:BB.Sensor.estimator_source/0`, through
-  `use BB.Camera`, so an estimator declared inside a camera sensor receives a
-  `%BB.Camera.Frame{}` in `c:BB.Estimator.handle_input/2`:
+  `use BB.Camera`, so an estimator declared inside a camera sensor receives
+  each frame in `c:BB.Estimator.handle_input/2`, as a `%BB.Message{}` whose
+  payload is a `BB.Message.Camera.Frame`:
 
       sensor :eye, {BB.Camera.Synthetic, width: 640, height: 480} do
         estimator :detector, MyDetector
@@ -20,8 +21,9 @@ defmodule BB.Camera.EstimatorSource do
   when it is ready rather than a backlog, and nothing it hasn't asked for
   reaches its mailbox.
 
-  `max_input_age`, `lost_after` and latency are measured from the frame's own
-  `monotonic_time` - when it was captured, not when it was delivered.
+  `max_input_age`, `lost_after` and latency are measured from the envelope's
+  `monotonic_time`, which the driver stamps with when the frame was captured,
+  not when it was delivered.
 
   The estimator stays subscribed through the end of a capture, and through a
   failed one. The hub restarts a capture that ended cleanly while anyone is
@@ -44,7 +46,9 @@ defmodule BB.Camera.EstimatorSource do
   @behaviour BB.Estimator.Source
 
   alias BB.Camera
-  alias BB.Camera.{Frame, Subscription}
+  alias BB.Camera.Subscription
+  alias BB.Message
+  alias BB.Message.Camera.Frame
 
   @impl BB.Estimator.Source
   def subscribe(robot, sensor_path, _args) do
@@ -52,8 +56,11 @@ defmodule BB.Camera.EstimatorSource do
   end
 
   @impl BB.Estimator.Source
-  def input_event(%Subscription{ref: ref}, {:bb_camera, ref, %Frame{} = frame}),
-    do: {:input, frame, frame.monotonic_time, node()}
+  def input_event(
+        %Subscription{ref: ref},
+        {:bb_camera, ref, %Message{payload: %Frame{}} = frame}
+      ),
+      do: {:input, frame}
 
   # Arrives immediately ahead of the frame that answers the request, so asking
   # again here would leave a second request outstanding behind that frame.

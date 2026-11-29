@@ -8,10 +8,11 @@ defmodule BB.Camera.HubTest do
   import BB.Unit
 
   alias BB.Camera
-  alias BB.Camera.{Frame, Hub, Media, StreamInfo, TestDriver}
+  alias BB.Camera.{Hub, Media, StreamInfo, TestDriver}
   alias BB.Camera.TestBots.GatedCamera
   alias BB.Error.Hardware.Camera.CaptureFailed
-  alias BB.Message.Camera.{BeginCapture, CaptureState, EndCapture}
+  alias BB.Message
+  alias BB.Message.Camera.{BeginCapture, CaptureState, EndCapture, Frame}
 
   setup do
     start_supervised!(GatedCamera)
@@ -132,7 +133,7 @@ defmodule BB.Camera.HubTest do
       :ok = TestDriver.deliver(GatedCamera, :eye, "after-restart")
 
       ref = second.ref
-      assert_receive {:bb_camera, ^ref, %Frame{data: "after-restart" <> _}}
+      assert_receive {:bb_camera, ^ref, %Message{payload: %Frame{data: "after-restart" <> _}}}
     end
 
     test "a restarted capture isn't withheld by what a consumer saw last time" do
@@ -145,7 +146,7 @@ defmodule BB.Camera.HubTest do
       for n <- 1..5 do
         :ok = Camera.request(subscription)
         :ok = TestDriver.deliver(GatedCamera, :eye, "session-one-#{n}")
-        assert_receive {:bb_camera, ^ref, %Frame{}}
+        assert_receive {:bb_camera, ^ref, %Message{payload: %Frame{}}}
       end
 
       # A fresh session starts its sequence at zero again.
@@ -156,7 +157,8 @@ defmodule BB.Camera.HubTest do
       :ok = Camera.request(subscription)
       :ok = TestDriver.deliver(GatedCamera, :eye, "session-two")
 
-      assert_receive {:bb_camera, ^ref, %Frame{data: "session-two" <> _, sequence: 0}}
+      assert_receive {:bb_camera, ^ref,
+                      %Message{payload: %Frame{data: "session-two" <> _, sequence: 0}}}
     end
   end
 
@@ -235,8 +237,12 @@ defmodule BB.Camera.HubTest do
 
       first_ref = first.ref
       second_ref = second.ref
-      assert_receive {:bb_camera, ^first_ref, %Frame{data: "after-retry" <> _, sequence: 0}}
-      assert_receive {:bb_camera, ^second_ref, %Frame{data: "after-retry" <> _, sequence: 0}}
+
+      assert_receive {:bb_camera, ^first_ref,
+                      %Message{payload: %Frame{data: "after-retry" <> _, sequence: 0}}}
+
+      assert_receive {:bb_camera, ^second_ref,
+                      %Message{payload: %Frame{data: "after-retry" <> _, sequence: 0}}}
     end
 
     test "stops when the last subscriber leaves", %{hub: hub} do
@@ -326,7 +332,7 @@ defmodule BB.Camera.HubTest do
 
       # `deliver` is a call through the driver into the hub, so the hub has
       # finished with that frame by now. It isn't this consumer's to have.
-      refute_received {:bb_camera, ^second_ref, %Frame{}}
+      refute_received {:bb_camera, ^second_ref, %Message{payload: %Frame{}}}
     end
 
     test "keeps its request across the restart instead of waiting out a timeout" do
@@ -352,7 +358,8 @@ defmodule BB.Camera.HubTest do
       # timeout on a camera that had come back perfectly well.
       :ok = TestDriver.deliver(GatedCamera, :eye, "belongs-to-the-new-session")
 
-      assert_receive {:bb_camera, ^second_ref, %Frame{data: "belongs-to-the-new-session" <> _}}
+      assert_receive {:bb_camera, ^second_ref,
+                      %Message{payload: %Frame{data: "belongs-to-the-new-session" <> _}}}
     end
 
     test "a media session reads the first frame of the new capture without re-asking" do
@@ -381,7 +388,8 @@ defmodule BB.Camera.HubTest do
       :ok = TestDriver.confirm_start(GatedCamera, :eye)
       :ok = TestDriver.deliver(GatedCamera, :eye, "first-of-the-new-session")
 
-      assert {:ok, %Frame{data: "first-of-the-new-session" <> _}} = Task.await(reader)
+      assert {:ok, %Message{payload: %Frame{data: "first-of-the-new-session" <> _}}} =
+               Task.await(reader)
     end
   end
 
@@ -396,7 +404,7 @@ defmodule BB.Camera.HubTest do
     test "nothing arrives without a request", %{ref: ref} do
       :ok = TestDriver.deliver(GatedCamera, :eye, "unasked-for")
 
-      refute_received {:bb_camera, ^ref, %Frame{}}
+      refute_received {:bb_camera, ^ref, %Message{payload: %Frame{}}}
     end
 
     test "a request pending before a frame is served when one arrives", %{
@@ -406,7 +414,7 @@ defmodule BB.Camera.HubTest do
       :ok = Camera.request(subscription)
       :ok = TestDriver.deliver(GatedCamera, :eye, "first")
 
-      assert_receive {:bb_camera, ^ref, %Frame{data: "first" <> _}}
+      assert_receive {:bb_camera, ^ref, %Message{payload: %Frame{data: "first" <> _}}}
     end
 
     test "a request after a frame is served immediately", %{
@@ -416,7 +424,7 @@ defmodule BB.Camera.HubTest do
       :ok = TestDriver.deliver(GatedCamera, :eye, "already-here")
       :ok = Camera.request(subscription)
 
-      assert_receive {:bb_camera, ^ref, %Frame{data: "already-here" <> _}}
+      assert_receive {:bb_camera, ^ref, %Message{payload: %Frame{data: "already-here" <> _}}}
     end
 
     test "a second request never re-delivers a frame already given", %{
@@ -425,13 +433,13 @@ defmodule BB.Camera.HubTest do
     } do
       :ok = Camera.request(subscription)
       :ok = TestDriver.deliver(GatedCamera, :eye, "only-once")
-      assert_receive {:bb_camera, ^ref, %Frame{data: "only-once" <> _}}
+      assert_receive {:bb_camera, ^ref, %Message{payload: %Frame{data: "only-once" <> _}}}
 
       :ok = Camera.request(subscription)
 
       # The request is in the hub - a synchronous call proves it has been
       # processed - and there is nothing newer for it to be answered with.
-      refute_received {:bb_camera, ^ref, %Frame{}}
+      refute_received {:bb_camera, ^ref, %Message{payload: %Frame{}}}
     end
 
     test "a waiting request is answered by the next new frame, not the old one", %{
@@ -440,13 +448,13 @@ defmodule BB.Camera.HubTest do
     } do
       :ok = Camera.request(subscription)
       :ok = TestDriver.deliver(GatedCamera, :eye, "one")
-      assert_receive {:bb_camera, ^ref, %Frame{data: "one" <> _}}
+      assert_receive {:bb_camera, ^ref, %Message{payload: %Frame{data: "one" <> _}}}
 
       :ok = Camera.request(subscription)
-      refute_received {:bb_camera, ^ref, %Frame{}}
+      refute_received {:bb_camera, ^ref, %Message{payload: %Frame{}}}
 
       :ok = TestDriver.deliver(GatedCamera, :eye, "two")
-      assert_receive {:bb_camera, ^ref, %Frame{data: "two" <> _}}
+      assert_receive {:bb_camera, ^ref, %Message{payload: %Frame{data: "two" <> _}}}
     end
 
     test "only the latest frame survives; the ones in between are dropped", %{
@@ -459,8 +467,8 @@ defmodule BB.Camera.HubTest do
 
       :ok = Camera.request(subscription)
 
-      assert_receive {:bb_camera, ^ref, %Frame{data: "current" <> _}}
-      refute_received {:bb_camera, ^ref, %Frame{}}
+      assert_receive {:bb_camera, ^ref, %Message{payload: %Frame{data: "current" <> _}}}
+      refute_received {:bb_camera, ^ref, %Message{payload: %Frame{}}}
     end
 
     test "a cancelled request is not answered by a later frame", %{
@@ -471,7 +479,7 @@ defmodule BB.Camera.HubTest do
       :ok = Camera.cancel_request(subscription)
       :ok = TestDriver.deliver(GatedCamera, :eye, "too-late")
 
-      refute_received {:bb_camera, ^ref, %Frame{}}
+      refute_received {:bb_camera, ^ref, %Message{payload: %Frame{}}}
     end
 
     test "consumers share one capture and each sees every frame it asks for" do
@@ -481,7 +489,7 @@ defmodule BB.Camera.HubTest do
       :ok = Camera.request(other)
       :ok = TestDriver.deliver(GatedCamera, :eye, "shared")
 
-      assert_receive {:bb_camera, ^other_ref, %Frame{data: "shared" <> _}}
+      assert_receive {:bb_camera, ^other_ref, %Message{payload: %Frame{data: "shared" <> _}}}
       refute_received {:driver, :start_capture}
     end
   end
@@ -509,7 +517,7 @@ defmodule BB.Camera.HubTest do
 
       :ok = Camera.request(subscription)
 
-      refute_received {:bb_camera, ^ref, %Frame{data: "old-geometry" <> _}}
+      refute_received {:bb_camera, ^ref, %Message{payload: %Frame{data: "old-geometry" <> _}}}
     end
 
     test "the new format arrives before the first frame it describes", %{
@@ -527,7 +535,7 @@ defmodule BB.Camera.HubTest do
       :ok = TestDriver.deliver(GatedCamera, :eye, "new-geometry")
 
       assert_receive {:bb_camera, ^ref, {:stream_info, %StreamInfo{width: 320}}}
-      assert_receive {:bb_camera, ^ref, %Frame{data: "new-geometry" <> _}}
+      assert_receive {:bb_camera, ^ref, %Message{payload: %Frame{data: "new-geometry" <> _}}}
     end
 
     test "an unchanged format is not re-announced", %{
@@ -536,7 +544,7 @@ defmodule BB.Camera.HubTest do
     } do
       :ok = Camera.request(subscription)
       :ok = TestDriver.deliver(GatedCamera, :eye, "same-as-before")
-      assert_receive {:bb_camera, ^ref, %Frame{}}
+      assert_receive {:bb_camera, ^ref, %Message{payload: %Frame{}}}
 
       refute_received {:bb_camera, ^ref, {:stream_info, _}}
     end
@@ -562,7 +570,7 @@ defmodule BB.Camera.HubTest do
 
     test "the hub stamps a sequence the driver left out" do
       frame = test_frame("a")
-      assert frame.sequence == nil
+      assert frame.payload.sequence == nil
       assert :ok = TestDriver.deliver_frame(GatedCamera, :eye, frame)
     end
   end
@@ -675,12 +683,12 @@ defmodule BB.Camera.HubTest do
       # the one delivered before the window closed - stamped with the rate as
       # it stood then, which was nothing.
       :ok = Camera.request(subscription)
-      assert_receive {:bb_camera, ^ref, %Frame{measured_frame_rate: nil}}
+      assert_receive {:bb_camera, ^ref, %Message{payload: %Frame{measured_frame_rate: nil}}}
 
       :ok = Camera.request(subscription)
       :ok = TestDriver.deliver(GatedCamera, :eye)
 
-      assert_receive {:bb_camera, ^ref, %Frame{} = frame}
+      assert_receive {:bb_camera, ^ref, %Message{payload: %Frame{} = frame}}
       assert frame.measured_frame_rate == 15.0
       assert frame.requested_frame_rate == nil
     end
@@ -702,7 +710,7 @@ defmodule BB.Camera.HubTest do
   end
 
   describe "what reaches PubSub" do
-    test "no frame bytes are ever published, on any topic" do
+    test "the hub publishes no frame and no frame bytes, on any topic" do
       BB.subscribe(GatedCamera, [])
 
       {:ok, subscription} = Camera.subscribe(GatedCamera, :eye)
@@ -713,9 +721,15 @@ defmodule BB.Camera.HubTest do
       :ok = TestDriver.deliver(GatedCamera, :eye, "sentinel-frame-bytes")
 
       ref = subscription.ref
-      assert_receive {:bb_camera, ^ref, %Frame{data: "sentinel-frame-bytes" <> _}}
 
-      refute Enum.any?(drain_pubsub(), fn message ->
+      assert_receive {:bb_camera, ^ref,
+                      %Message{payload: %Frame{data: "sentinel-frame-bytes" <> _}}}
+
+      published = drain_pubsub()
+
+      refute Enum.any?(published, &match?(%Message{payload: %Message{payload: %Frame{}}}, &1))
+
+      refute Enum.any?(published, fn message ->
                message |> :erlang.term_to_binary() |> String.contains?("sentinel-frame-bytes")
              end)
     end
@@ -776,7 +790,9 @@ defmodule BB.Camera.HubTest do
   end
 
   defp test_frame(label, opts \\ []) do
-    Frame.new!(
+    Message.new!(
+      Frame,
+      :eye,
       [format: {:raw, :I420}, width: 64, height: 48, data: TestDriver.frame_data(label)] ++ opts
     )
   end

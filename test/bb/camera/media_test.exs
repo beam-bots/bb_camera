@@ -5,12 +5,13 @@
 defmodule BB.Camera.MediaTest do
   use ExUnit.Case, async: false
 
-  alias BB.Camera.{Frame, Media, Synthetic, TestDriver}
+  alias BB.Camera.{Media, Synthetic, TestDriver}
   alias BB.Camera.TestBots.{GatedCamera, SingleCamera}
   alias BB.Error.Hardware.Camera.CaptureFailed
   alias BB.Error.Invalid.Camera.UnsupportedFormat
   alias BB.Error.State.Camera.{EndOfCapture, NotRunning, Timeout}
-  alias BB.Message.Camera.{BeginCapture, EndCapture}
+  alias BB.Message
+  alias BB.Message.Camera.{BeginCapture, EndCapture, Frame}
 
   describe "against the synthetic camera" do
     setup do
@@ -23,17 +24,17 @@ defmodule BB.Camera.MediaTest do
     test "next/2 returns a whole raw frame", %{session: session} do
       :ok = Synthetic.capture_frame(SingleCamera, :eye)
 
-      assert {:ok, %Frame{} = frame} = Media.next(session, 1_000)
+      assert {:ok, %Message{payload: %Frame{} = frame}} = Media.next(session, 1_000)
       assert frame.format == {:raw, :I420}
       assert byte_size(frame.data) == div(frame.width * frame.height * 3, 2)
     end
 
     test "successive calls return successive frames", %{session: session} do
       :ok = Synthetic.capture_frame(SingleCamera, :eye)
-      assert {:ok, first} = Media.next(session, 1_000)
+      assert {:ok, %Message{payload: first}} = Media.next(session, 1_000)
 
       :ok = Synthetic.capture_frame(SingleCamera, :eye)
-      assert {:ok, second} = Media.next(session, 1_000)
+      assert {:ok, %Message{payload: second}} = Media.next(session, 1_000)
 
       assert second.sequence > first.sequence
       refute second.data == first.data
@@ -47,7 +48,7 @@ defmodule BB.Camera.MediaTest do
       assert {:error, %Timeout{}} = Media.next(session, 50)
 
       :ok = Synthetic.capture_frame(SingleCamera, :eye)
-      assert {:ok, %Frame{}} = Media.next(session, 1_000)
+      assert {:ok, %Message{payload: %Frame{}}} = Media.next(session, 1_000)
     end
 
     test "asserting the wrong format fails at open rather than at the bytes" do
@@ -201,8 +202,8 @@ defmodule BB.Camera.MediaTest do
 
       :ok = Synthetic.capture_frame(SingleCamera, :eye)
 
-      assert {:ok, a} = Media.next(first, 1_000)
-      assert {:ok, b} = Media.next(second, 1_000)
+      assert {:ok, %Message{payload: a}} = Media.next(first, 1_000)
+      assert {:ok, %Message{payload: b}} = Media.next(second, 1_000)
       assert a.sequence == b.sequence
 
       Media.close(first)
@@ -216,7 +217,7 @@ defmodule BB.Camera.MediaTest do
       Media.close(first)
 
       :ok = Synthetic.capture_frame(SingleCamera, :eye)
-      assert {:ok, %Frame{}} = Media.next(second, 1_000)
+      assert {:ok, %Message{payload: %Frame{}}} = Media.next(second, 1_000)
 
       Media.close(second)
     end
