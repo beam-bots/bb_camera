@@ -61,7 +61,9 @@ defmodule BB.Camera.MixProject do
         ["README.md"]
         |> Enum.concat(Path.wildcard("documentation/**/*.{md,livemd,cheatmd}")),
       groups_for_extras: [
-        Tutorials: ~r/tutorials\//
+        Tutorials: ~r/tutorials\//,
+        "How-to Guides": ~r/how-to\//,
+        Explanation: ~r/topics\//
       ],
       source_ref: "main",
       source_url: "https://github.com/beam-bots/bb_camera"

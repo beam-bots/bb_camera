@@ -84,6 +84,13 @@ child(:camera, %BB.Camera.Membrane.Source{robot: MyRobot, camera: :eye})
 |> child(:encoder, ...)
 ```
 
+For a step-by-step introduction with no hardware, follow
+[Using a camera](documentation/tutorials/02-using-a-camera.md). To process frames,
+see [Run an estimator on camera frames](documentation/how-to/run-an-estimator-on-camera-frames.md),
+then [Draw estimator results over video](documentation/how-to/draw-estimator-results-over-video.md).
+The delivery design is explained in
+[Why frames don't go on PubSub](documentation/topics/why-frames-dont-go-on-pubsub.md).
+
 ## Finding cameras
 
 `BB.Camera.discover/1` walks the robot's DSL and reports every camera it
@@ -108,8 +115,9 @@ See `BB.Camera.Format`.
 
 ## Writing a driver
 
-One module, `use BB.Sensor` and `use BB.Camera`, two callbacks of your own and
-three messages from the hub to answer. `BB.Camera.Synthetic` is a complete
+One module, `use BB.Sensor` and `use BB.Camera`, the `stream_info/1` callback,
+and two messages from the hub to answer. See
+[Writing a camera driver](documentation/tutorials/01-writing-a-camera-driver.md). `BB.Camera.Synthetic` is a complete
 worked example that needs no hardware — use it in tests, or behind a UI on a
 machine with no camera attached.
 
