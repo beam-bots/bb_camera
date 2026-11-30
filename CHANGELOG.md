@@ -11,6 +11,17 @@ See [Conventional Commits](Https://conventionalcommits.org) for commit guideline
 
 <!-- changelog -->
 
+## [v0.3.0](https://github.com/beam-bots/bb_camera/compare/v0.2.0...v0.3.0) (2026-11-30)
+### Breaking Changes:
+
+* camera frames as messages, estimators on camera frames, and annotations (#4) by James Harton
+
+
+
+### Improvements:
+
+* retry a failed capture with backoff while subscribers remain (#3) by James Harton
+
 ## [v0.2.0](https://github.com/beam-bots/bb_camera/compare/v0.1.1...v0.2.0) (2026-11-26)
 ### Breaking Changes:
 
