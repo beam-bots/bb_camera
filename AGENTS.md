@@ -13,8 +13,9 @@ Guidance for coding assistants working on `bb_camera`.
 Camera support for Beam Bots. It owns the `BB.Camera` behaviour, the bounded
 shared capture interface (`BB.Camera.Hub`), discovery, the
 `BB.Message.Camera.*` lifecycle payloads, the generic `BB.Error.*.Camera.*`
-types, a no-hardware driver (`BB.Camera.Synthetic`), and a Membrane source
-adapter.
+types, a no-hardware driver (`BB.Camera.Synthetic`), a Membrane source
+adapter, and `BB.Camera.Annotation`, the protocol that says how an
+estimator's result is drawn over the video.
 
 It does **not** own any hardware driver (`bb_camera_v4l` and friends do), any
 HTTP transport or UI (`bb_liveview` and `bb_kino` do), and it does not modify
@@ -130,6 +131,14 @@ bounding. Nothing in this package does it.
   age is read from the envelope, and the driver supplies the capture time
   through `BB.Message.new/4`'s `:monotonic_time` and `:wall_time`. What keeps
   frames off `BB.PubSub` is the hub, not the type.
+- **Annotations are a protocol over semantic payloads, not a message.** An
+  estimator publishes what it found and the payload's own package implements
+  `BB.Camera.Annotation` for it; nothing publishes drawing messages. A layer
+  is replaced whole by each message on its path, cleared by one with no
+  primitives, and expires `lifetime` after the capture time in the envelope.
+  The primitives copy Foxglove's `ImageAnnotations` - including its origin at
+  the top-left *corner* of the top-left pixel - rather than inventing a
+  vocabulary.
 - **`membrane_core` is an optional dependency**, and the source element is
   compiled only when it's loaded — Membrane constrains `decimal` to `~> 2.0`
   through `ratio`, which a robot not building a media pipeline shouldn't have
