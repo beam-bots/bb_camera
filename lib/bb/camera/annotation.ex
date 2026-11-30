@@ -51,8 +51,8 @@ defprotocol BB.Camera.Annotation do
 
   ## Consolidation
 
-  A consumer finds out whether a payload can be drawn with
-  `BB.Camera.Annotation.impl_for/1`. With protocols consolidated - Mix's
+  A consumer finds out whether a payload can be drawn by calling
+  `BB.Camera.Annotation.impl_for(payload)`. With protocols consolidated - Mix's
   default in `:prod`, and every Beam Bots package's - that knows only the
   implementations compiled into the application, which is every dependency's,
   so it finds all of them. Unconsolidated, as in `:dev` and `:test`, it looks
