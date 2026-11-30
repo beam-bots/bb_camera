@@ -21,17 +21,19 @@ defmodule BB.Camera.EstimatorSource do
   when it is ready rather than a backlog, and nothing it hasn't asked for
   reaches its mailbox.
 
-  `max_input_age`, `lost_after` and latency are measured from the envelope's
-  `monotonic_time`, which the driver stamps with when the frame was captured,
-  not when it was delivered.
+  The envelope's `monotonic_time` is when the frame was captured, not when it
+  was delivered, so `max_input_age` and the estimator's input-to-output
+  latency are measured from capture. `lost_after` counts from the last frame
+  that passed intake, and `latency_budget` from how long `handle_input/2`
+  took, as for any other estimator.
 
   The estimator stays subscribed through the end of a capture, and through a
   failed one. The hub restarts a capture that ended cleanly while anyone is
   still subscribed, so a clean end is only a pause, and the estimator asks
-  again. A failed capture starts again only when somebody new subscribes, so
-  it is reported as `{:failed, error}`: the estimator goes `:lost` with
-  reason `:source_failed`, firing its `on_lost`, and asks again, recovering
-  when frames resume. An estimator whose camera has stopped producing for any
+  again. A failed capture is retried by the hub after a backoff, which can
+  grow to tens of seconds, so it is reported as `{:failed, error}`: the
+  estimator goes `:lost` with reason `:source_failed`, firing its `on_lost`,
+  and asks again, recovering when frames resume. An estimator whose camera has stopped producing for any
   other reason is told so by `lost_after`, as one whose sensor has stopped
   publishing is.
 
