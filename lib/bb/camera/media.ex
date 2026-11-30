@@ -33,9 +33,11 @@ defmodule BB.Camera.Media do
   """
 
   alias BB.Camera
-  alias BB.Camera.{Frame, StreamInfo}
   alias BB.Camera.Media.Session
+  alias BB.Camera.StreamInfo
   alias BB.Error.State.Camera.{EndOfCapture, NotRunning, Timeout}
+  alias BB.Message
+  alias BB.Message.Camera.Frame
 
   @doc """
   Open a session on a camera's capture.
@@ -59,8 +61,9 @@ defmodule BB.Camera.Media do
   @doc """
   Wait for the next frame.
 
-  Returns a frame strictly newer than the last one this session returned,
-  immediately if one is already waiting.
+  Returns a frame - a `BB.Message` whose payload is a
+  `BB.Message.Camera.Frame` - strictly newer than the last one this session
+  returned, immediately if one is already waiting.
 
   On timeout the outstanding demand is cancelled at the hub before returning,
   and any frame that arrived while the timeout was being processed is picked up
@@ -68,7 +71,7 @@ defmodule BB.Camera.Media do
   ever arrived is the signal to answer 503 rather than commit to a stream the
   camera isn't producing.
   """
-  @spec next(Session.t(), timeout()) :: {:ok, Frame.t()} | {:error, struct()}
+  @spec next(Session.t(), timeout()) :: {:ok, Message.t()} | {:error, struct()}
   def next(%Session{} = session, timeout \\ 5000) do
     case Camera.request(session.subscription) do
       :ok -> await(session, timeout)
@@ -106,7 +109,7 @@ defmodule BB.Camera.Media do
     %{ref: ref, monitor: monitor, robot: robot, camera: camera} = session.subscription
 
     receive do
-      {:bb_camera, ^ref, %Frame{} = frame} ->
+      {:bb_camera, ^ref, %Message{payload: %Frame{}} = frame} ->
         {:ok, frame}
 
       {:bb_camera, ^ref, {:stream_info, _stream_info}} ->
@@ -141,7 +144,7 @@ defmodule BB.Camera.Media do
     %{ref: ref, robot: robot, camera: camera} = session.subscription
 
     receive do
-      {:bb_camera, ^ref, %Frame{} = frame} -> {:ok, frame}
+      {:bb_camera, ^ref, %Message{payload: %Frame{}} = frame} -> {:ok, frame}
       {:bb_camera, ^ref, :end_of_capture} -> {:error, end_of_capture(robot, camera)}
       {:bb_camera, ^ref, {:capture_failed, error}} -> {:error, error}
     after

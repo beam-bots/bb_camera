@@ -32,17 +32,22 @@ topology do
 end
 ```
 
-## Frames don't go on PubSub
+## The hub never puts frames on PubSub
 
 Everything else in `bb` publishes its readings and lets subscribers sort it
 out. Cameras can't: a raw 1080p stream is close to a hundred megabytes a second, and a
 fan-out registry with no backpressure turns one slow subscriber into an
 unbounded mailbox and then into a dead node.
 
-So `BB.PubSub` carries camera *lifecycle* only — capture started and ended —
-and frames travel over a bounded interface served by one `BB.Camera.Hub` per
+So a camera publishes its *lifecycle* only — capture started and ended — and
+frames travel over a bounded interface served by one `BB.Camera.Hub` per
 camera. The split isn't an optimisation; it is what lets a robot keep running
 when a consumer stalls.
+
+A frame is still an ordinary `BB.Message`, with a `BB.Message.Camera.Frame`
+payload, so once a consumer has one it can go wherever a message can — into an
+estimator, a recorder, a bridge. Something that publishes or serialises frames
+takes on bounding them; the hub never does it.
 
 The hub is bounded at both ends. A driver hands frames over with a synchronous
 call, so one frame per driver is ever in flight. The hub keeps exactly one
@@ -66,7 +71,9 @@ Demand, for code with its own notion of backpressure:
 {:ok, subscription} = BB.Camera.subscribe(MyRobot, :eye)
 :ok = BB.Camera.request(subscription)
 receive do
-  {:bb_camera, ref, %BB.Camera.Frame{} = frame} when ref == subscription.ref -> frame
+  {:bb_camera, ref, %BB.Message{payload: %BB.Message.Camera.Frame{}} = frame}
+  when ref == subscription.ref ->
+    frame
 end
 ```
 
@@ -76,6 +83,13 @@ Or a Membrane pipeline, where the pipeline's demand becomes the camera's:
 child(:camera, %BB.Camera.Membrane.Source{robot: MyRobot, camera: :eye})
 |> child(:encoder, ...)
 ```
+
+For a step-by-step introduction with no hardware, follow
+[Using a camera](documentation/tutorials/02-using-a-camera.md). To process frames,
+see [Run an estimator on camera frames](documentation/how-to/run-an-estimator-on-camera-frames.md),
+then [Draw estimator results over video](documentation/how-to/draw-estimator-results-over-video.md).
+The delivery design is explained in
+[Why frames don't go on PubSub](documentation/topics/why-frames-dont-go-on-pubsub.md).
 
 ## Finding cameras
 
@@ -101,8 +115,9 @@ See `BB.Camera.Format`.
 
 ## Writing a driver
 
-One module, `use BB.Sensor` and `use BB.Camera`, two callbacks of your own and
-three messages from the hub to answer. `BB.Camera.Synthetic` is a complete
+One module, `use BB.Sensor` and `use BB.Camera`, the `stream_info/1` callback,
+and two messages from the hub to answer. See
+[Writing a camera driver](documentation/tutorials/01-writing-a-camera-driver.md). `BB.Camera.Synthetic` is a complete
 worked example that needs no hardware — use it in tests, or behind a UI on a
 machine with no camera attached.
 

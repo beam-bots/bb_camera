@@ -104,7 +104,7 @@ defmodule BB.Camera.PoseSnapshotTest do
   defp capture_one(robot, camera) do
     {:ok, session} = Media.open(robot, camera)
     :ok = Synthetic.capture_frame(robot, camera)
-    {:ok, frame} = Media.next(session, 1_000)
+    {:ok, %{payload: frame}} = Media.next(session, 1_000)
     :ok = Media.close(session)
 
     frame

@@ -17,17 +17,22 @@ defmodule BB.Camera do
         end
       end
 
-  ## Frames do not go on PubSub
+  ## The hub never puts frames on PubSub
 
   Everything else in `bb` publishes its readings and lets subscribers sort it
   out. Cameras cannot: a raw 1080p stream is close to a hundred megabytes a second, and
   a fan-out registry with no backpressure turns one slow subscriber into an
-  unbounded mailbox. So `BB.PubSub` carries camera *lifecycle* only - capture
+  unbounded mailbox. So the camera publishes its *lifecycle* only - capture
   started and ended - and frames travel over the bounded interface
   `BB.Camera.Hub` serves.
 
   The split is not an optimisation. It is what lets a robot keep running when a
   consumer stalls.
+
+  A frame is still an ordinary `BB.Message`, with a `BB.Message.Camera.Frame`
+  payload, so it can go wherever a message can once a consumer has it - into
+  an estimator, a recorder, or a bridge. Anything that publishes or
+  serialises frames takes on the job of bounding them; the hub never does it.
 
   ## Consuming a camera
 
@@ -44,7 +49,9 @@ defmodule BB.Camera do
       {:ok, sub} = BB.Camera.subscribe(MyRobot, :eye)
       :ok = BB.Camera.request(sub)
       receive do
-        {:bb_camera, ref, %BB.Camera.Frame{} = frame} when ref == sub.ref -> frame
+        {:bb_camera, ref, %BB.Message{payload: %BB.Message.Camera.Frame{}} = frame}
+        when ref == sub.ref ->
+          frame
       end
 
   In both, a request yields exactly one frame, strictly newer than the last one
@@ -53,6 +60,10 @@ defmodule BB.Camera do
   the ones in between, which for independently decodable frames is lossless for
   what survives. That is also why this package refuses interframe codecs
   outright - see `BB.Camera.Format`.
+
+  An estimator declared inside a camera sensor is a consumer of the second
+  kind, and receives each frame message in `c:BB.Estimator.handle_input/2`.
+  See `BB.Camera.EstimatorSource`.
 
   ## Writing a driver
 
@@ -126,6 +137,11 @@ defmodule BB.Camera do
   defmacro __using__(_opts) do
     quote do
       @behaviour BB.Camera
+
+      @impl BB.Sensor
+      def estimator_source, do: BB.Camera.EstimatorSource
+
+      defoverridable estimator_source: 0
     end
   end
 
@@ -225,7 +241,8 @@ defmodule BB.Camera do
   @doc """
   Ask for one frame.
 
-  You will be sent `{:bb_camera, subscription.ref, %BB.Camera.Frame{}}` once a
+  You will be sent `{:bb_camera, subscription.ref, %BB.Message{}}`, its payload
+  a `BB.Message.Camera.Frame`, once a
   frame strictly newer than your last one exists - immediately if one already
   does.
 

@@ -45,7 +45,8 @@ if Code.ensure_loaded?(Membrane.Source) do
     use Membrane.Source
 
     alias BB.Camera
-    alias BB.Camera.Frame
+    alias BB.Message
+    alias BB.Message.Camera.Frame
     alias Membrane.Buffer
     alias Membrane.RawVideo
 
@@ -114,7 +115,7 @@ if Code.ensure_loaded?(Membrane.Source) do
     @impl true
     def handle_info(_message, _ctx, %{subscription: nil} = state), do: {[], state}
 
-    def handle_info({:bb_camera, ref, %Frame{} = frame}, _ctx, state)
+    def handle_info({:bb_camera, ref, %Message{payload: %Frame{}} = frame}, _ctx, state)
         when ref == state.subscription.ref do
       state = %{
         state
@@ -195,16 +196,16 @@ if Code.ensure_loaded?(Membrane.Source) do
       ]
     end
 
-    defp buffer(frame, state) do
+    defp buffer(%Message{payload: payload} = frame, state) do
       %Buffer{
-        payload: frame.data,
+        payload: payload.data,
         pts: frame.monotonic_time - state.epoch,
         metadata: %{
           bb_camera: %{
-            sequence: frame.sequence,
-            width: frame.width,
-            height: frame.height,
-            format: frame.format,
+            sequence: payload.sequence,
+            width: payload.width,
+            height: payload.height,
+            format: payload.format,
             monotonic_time: frame.monotonic_time,
             wall_time: frame.wall_time
           }

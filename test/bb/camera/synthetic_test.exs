@@ -6,15 +6,16 @@ defmodule BB.Camera.SyntheticTest do
   use ExUnit.Case, async: false
 
   alias BB.Camera
-  alias BB.Camera.{Frame, Media, Synthetic}
+  alias BB.Camera.{Media, Synthetic}
   alias BB.Camera.TestBots.{FailingCamera, FreeRunningCamera, MixedTopology, SingleCamera}
-  alias BB.Message.Camera.{BeginCapture, EndCapture}
+  alias BB.Message
+  alias BB.Message.Camera.{BeginCapture, EndCapture, Frame}
 
   describe "default frames" do
     test "are whole I420 frames at the size asked for" do
       for frame <- Synthetic.default_frames(640, 480) do
-        assert {:ok, %Frame{}} =
-                 Frame.new(format: {:raw, :I420}, width: 640, height: 480, data: frame)
+        assert {:ok, %Message{payload: %Frame{}}} =
+                 Frame.new(:eye, format: {:raw, :I420}, width: 640, height: 480, data: frame)
       end
     end
 
@@ -34,10 +35,12 @@ defmodule BB.Camera.SyntheticTest do
 
     test "produces a frame per call and no others", %{session: session} do
       :ok = Synthetic.capture_frame(SingleCamera, :eye)
-      assert {:ok, %Frame{sequence: 0}} = Media.next(session, 1_000)
+
+      assert {:ok, %Message{frame_id: :eye, payload: %Frame{sequence: 0}}} =
+               Media.next(session, 1_000)
 
       :ok = Synthetic.capture_frame(SingleCamera, :eye)
-      assert {:ok, %Frame{sequence: 1}} = Media.next(session, 1_000)
+      assert {:ok, %Message{payload: %Frame{sequence: 1}}} = Media.next(session, 1_000)
     end
 
     test "cycles its frames, so successive frames are byte-distinguishable", %{session: session} do
@@ -45,7 +48,7 @@ defmodule BB.Camera.SyntheticTest do
         for _ <- 1..4 do
           :ok = Synthetic.capture_frame(SingleCamera, :eye)
           {:ok, frame} = Media.next(session, 1_000)
-          frame.data
+          frame.payload.data
         end
 
       assert frames == Synthetic.default_frames(160, 120)
@@ -77,7 +80,9 @@ defmodule BB.Camera.SyntheticTest do
       assert info.height == 480
 
       :ok = Synthetic.capture_frame(MixedTopology, :eye)
-      assert {:ok, %Frame{width: 640, height: 480}} = Media.next(session, 1_000)
+
+      assert {:ok, %Message{payload: %Frame{width: 640, height: 480}}} =
+               Media.next(session, 1_000)
 
       Media.close(session)
     end
@@ -131,8 +136,8 @@ defmodule BB.Camera.SyntheticTest do
     test "produces frames without being asked to" do
       {:ok, session} = Media.open(FreeRunningCamera, :eye)
 
-      assert {:ok, %Frame{}} = Media.next(session, 2_000)
-      assert {:ok, %Frame{}} = Media.next(session, 2_000)
+      assert {:ok, %Message{payload: %Frame{}}} = Media.next(session, 2_000)
+      assert {:ok, %Message{payload: %Frame{}}} = Media.next(session, 2_000)
 
       Media.close(session)
     end
@@ -146,7 +151,7 @@ defmodule BB.Camera.SyntheticTest do
       BB.subscribe(FreeRunningCamera, [:sensor, :head, :eye])
 
       {:ok, session} = Media.open(FreeRunningCamera, :eye)
-      assert {:ok, %Frame{}} = Media.next(session, 2_000)
+      assert {:ok, %Message{payload: %Frame{}}} = Media.next(session, 2_000)
 
       Media.close(session)
       assert_receive {:bb, _, %BB.Message{payload: %EndCapture{reason: :no_subscribers}}}

@@ -168,13 +168,18 @@ There is no camera-specific settings channel. One schema, one way to change it.
 :ok =
   BB.Camera.Hub.deliver(
     state.hub,
-    BB.Camera.Frame.new!(
-      format: {:raw, :I420},
-      width: width,
-      height: height,
-      data: pixels,
-      sequence: state.sequence,
-      monotonic_time: captured_at
+    BB.Message.new!(
+      BB.Message.Camera.Frame,
+      List.last(state.bb.path),
+      [
+        format: {:raw, :I420},
+        width: width,
+        height: height,
+        data: pixels,
+        sequence: state.sequence
+      ],
+      monotonic_time: captured_at,
+      wall_time: captured_at_wall
     )
   )
 ```
@@ -187,12 +192,15 @@ blocking capture reintroduces exactly the unbounded queue it exists to prevent.
 Report `width` and `height` as *produced*, not as requested. Raw pixels can't
 describe themselves, so take them from what your capture tool says it is
 producing. `data` must be tightly packed - strip any row padding your hardware
-adds - and exactly the size its format and dimensions imply, or `new!/1`
+adds - and exactly the size its format and dimensions imply, or `new!/4`
 raises `BB.Error.Invalid.Camera.FrameSizeMismatch`.
 
-Stamp `monotonic_time` with when the frame was captured - for a port-based
-driver, when its last byte left the port - not when you got round to building
-the struct. The hub uses it to look up where the robot was.
+A frame is an ordinary `BB.Message`. Its `frame_id` is the camera sensor's
+name, and its envelope's `monotonic_time` and `wall_time` are when the frame
+was captured - for a port-based driver, when its last byte left the port - not
+when you got round to building the message, which is what they default to if
+you leave them out. The hub uses `monotonic_time` to look up where the robot
+was, and estimators measure the frame's age from it.
 
 `sequence` must strictly increase within a capture session. The hub forgets its
 expectation whenever capture is confirmed started, so you may restart at zero
@@ -265,7 +273,8 @@ is that function for the synthetic camera, and yours wants an equivalent:
 ```elixir
 {:ok, session} = BB.Camera.Media.open(MyRobot, :eye, format: {:raw, :I420})
 :ok = MyCamera.capture_frame(MyRobot, :eye)
-assert {:ok, %BB.Camera.Frame{}} = BB.Camera.Media.next(session, 1_000)
+assert {:ok, %BB.Message{payload: %BB.Message.Camera.Frame{}}} =
+         BB.Camera.Media.next(session, 1_000)
 ```
 
 The hub's capture-state publishing has the same treatment: start it

@@ -17,8 +17,8 @@ defmodule BB.Camera.Hub do
   subscribers sort it out - stops working. A raw 1080p stream is close to a
   hundred megabytes a second; put that through a fan-out registry with no backpressure
   and a single slow consumer becomes an unbounded mailbox and then a dead node.
-  So frames do not go on `BB.PubSub` at all. They come through here, and here
-  there are bounds at both ends:
+  So the hub never puts a frame on `BB.PubSub`. Frames are messages, but they
+  come through here, and here there are bounds at both ends:
 
   * **Ingress** - `deliver/2` is a synchronous call. The driver blocks until
     the hub has taken the frame, so at most one frame per driver is ever in
@@ -35,7 +35,8 @@ defmodule BB.Camera.Hub do
   The interface is deliberately source-agnostic. A driver reading a V4L2 device
   through a subprocess, one calling into a platform capture framework from a
   NIF, and one generating frames arithmetically all meet it the same way: they
-  hand over a `BB.Camera.Frame` and wait for the hub to take it.
+  hand over a `BB.Message` carrying a `BB.Message.Camera.Frame` and wait for
+  the hub to take it.
 
   ## Lifecycle is driver-confirmed
 
@@ -96,11 +97,11 @@ defmodule BB.Camera.Hub do
   import BB.Unit
   import BB.Unit.Option
 
-  alias BB.Camera.{Format, Frame, StreamInfo}
+  alias BB.Camera.{Format, StreamInfo}
   alias BB.Error.Invalid.Camera.StaleFrame
   alias BB.Error.State.Camera.NotCapturing
   alias BB.Message
-  alias BB.Message.Camera.{BeginCapture, CaptureState, EndCapture}
+  alias BB.Message.Camera.{BeginCapture, CaptureState, EndCapture, Frame}
   alias BB.Robot.Runtime
   alias BB.Robot.State, as: RobotState
   alias BB.Robot.Units
@@ -201,8 +202,8 @@ defmodule BB.Camera.Hub do
   if capture hasn't been confirmed started. Both are bugs in the driver, and
   neither takes the hub down with it.
   """
-  @spec deliver(GenServer.server(), Frame.t(), timeout()) :: :ok | {:error, struct()}
-  def deliver(hub, %Frame{} = frame, timeout \\ 5000) do
+  @spec deliver(GenServer.server(), Message.t(), timeout()) :: :ok | {:error, struct()}
+  def deliver(hub, %Message{payload: %Frame{}} = frame, timeout \\ 5000) do
     GenServer.call(hub, {:deliver, frame}, timeout)
   end
 
@@ -397,14 +398,16 @@ defmodule BB.Camera.Hub do
 
     case sequence_for(frame, state) do
       {:ok, sequence} ->
-        frame = %{
-          frame
+        payload = %{
+          frame.payload
           | sequence: sequence,
             measured_frame_rate: state.measured_frame_rate,
             requested_frame_rate: state.stream_info.frame_rate,
             attached_to: state.attached_to,
             joint_configurations: joint_configurations(state, frame)
         }
+
+        frame = %{frame | payload: payload}
 
         state =
           %{
@@ -670,14 +673,17 @@ defmodule BB.Camera.Hub do
   # Frame dispatch
   # ----------------------------------------------------------------------------
 
-  defp sequence_for(%Frame{sequence: nil}, state), do: {:ok, (state.last_sequence || -1) + 1}
+  defp sequence_for(%Message{payload: %Frame{sequence: nil}}, state),
+    do: {:ok, (state.last_sequence || -1) + 1}
 
-  defp sequence_for(%Frame{sequence: sequence}, %{last_sequence: nil}), do: {:ok, sequence}
-
-  defp sequence_for(%Frame{sequence: sequence}, %{last_sequence: last}) when sequence > last,
+  defp sequence_for(%Message{payload: %Frame{sequence: sequence}}, %{last_sequence: nil}),
     do: {:ok, sequence}
 
-  defp sequence_for(%Frame{sequence: sequence}, state) do
+  defp sequence_for(%Message{payload: %Frame{sequence: sequence}}, %{last_sequence: last})
+       when sequence > last,
+       do: {:ok, sequence}
+
+  defp sequence_for(%Message{payload: %Frame{sequence: sequence}}, state) do
     {:error,
      StaleFrame.exception(
        camera: state.camera,
@@ -700,7 +706,7 @@ defmodule BB.Camera.Hub do
       put_in(state.subscribers[ref], %{
         subscriber
         | demand?: false,
-          last_sequence: state.latest.sequence,
+          last_sequence: state.latest.payload.sequence,
           generation: state.stream_info_generation
       })
     else
@@ -717,7 +723,7 @@ defmodule BB.Camera.Hub do
   end
 
   defp fresh?(_frame, %{last_sequence: nil}), do: true
-  defp fresh?(frame, %{last_sequence: last}), do: frame.sequence > last
+  defp fresh?(frame, %{last_sequence: last}), do: frame.payload.sequence > last
 
   defp send_stream_info_if_changed(state, ref, subscriber) do
     if subscriber.generation != state.stream_info_generation do

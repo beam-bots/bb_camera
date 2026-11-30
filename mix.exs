@@ -61,7 +61,9 @@ defmodule BB.Camera.MixProject do
         ["README.md"]
         |> Enum.concat(Path.wildcard("documentation/**/*.{md,livemd,cheatmd}")),
       groups_for_extras: [
-        Tutorials: ~r/tutorials\//
+        Tutorials: ~r/tutorials\//,
+        "How-to Guides": ~r/how-to\//,
+        Explanation: ~r/topics\//
       ],
       source_ref: "main",
       source_url: "https://github.com/beam-bots/bb_camera"
@@ -81,8 +83,9 @@ defmodule BB.Camera.MixProject do
 
   defp deps do
     [
-      # 0.33.1 for joint history, which frames are stamped from.
-      {:bb, bb_dep("~> 0.33 and >= 0.33.1")},
+      # 0.34 for estimator sources, and for `BB.Message.new/4` and
+      # `c:BB.Message.validate/1`, which a frame message is built with.
+      {:bb, bb_dep("~> 0.34")},
 
       # Names raw pixel formats and knows how many bytes a frame of each takes.
       # It depends on nothing, so it brings none of Membrane's dependency

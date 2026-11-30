@@ -8,10 +8,11 @@ defmodule BB.Camera.Membrane.SourceTest do
   import Membrane.ChildrenSpec
   import Membrane.Testing.Assertions
 
-  alias BB.Camera.{Frame, StreamInfo, Synthetic, TestDriver}
   alias BB.Camera.Membrane.Source
+  alias BB.Camera.{StreamInfo, Synthetic, TestDriver}
   alias BB.Camera.TestBots.{GatedCamera, SingleCamera}
-  alias BB.Message.Camera.BeginCapture
+  alias BB.Message
+  alias BB.Message.Camera.{BeginCapture, Frame}
   alias Membrane.Testing
 
   describe "in a real pipeline" do
@@ -145,7 +146,7 @@ defmodule BB.Camera.Membrane.SourceTest do
       # memory doesn't grow with it: one frame held, one request outstanding,
       # no matter how many have gone past.
       hub = BB.Process.whereis(GatedCamera, {:camera, :eye})
-      assert %Frame{sequence: 3} = :sys.get_state(hub).latest
+      assert %Message{payload: %Frame{sequence: 3}} = :sys.get_state(hub).latest
       assert [%{demand?: true}] = subscribers(hub)
 
       Testing.Pipeline.terminate(pipeline)
@@ -242,7 +243,7 @@ defmodule BB.Camera.Membrane.SourceTest do
       # time the arrival of an in-flight message through a live pipeline
       # without guessing, and guessing is what these tests don't do.
       frame =
-        Frame.new!(
+        Message.new!(Frame, :eye,
           format: {:raw, :I420},
           width: 64,
           height: 48,

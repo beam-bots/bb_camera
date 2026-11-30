@@ -30,7 +30,7 @@ defmodule BB.Camera.Synthetic do
       {:ok, sub} = BB.Camera.subscribe(MyRobot, :eye)
       :ok = BB.Camera.request(sub)
       :ok = BB.Camera.Synthetic.capture_frame(MyRobot, :eye)
-      assert_receive {:bb_camera, ^ref, %BB.Camera.Frame{}}
+      assert_receive {:bb_camera, ^ref, %BB.Message{payload: %BB.Message.Camera.Frame{}}}
 
   ## Frames
 
@@ -82,9 +82,11 @@ defmodule BB.Camera.Synthetic do
 
   use BB.Camera
 
-  alias BB.Camera.{Format, Frame, Hub, StreamInfo}
+  alias BB.Camera.{Format, Hub, StreamInfo}
   alias BB.Error.Hardware.Camera.CaptureFailed
   alias BB.Error.Invalid.Camera.FrameSizeMismatch
+  alias BB.Message
+  alias BB.Message.Camera.Frame
   alias BB.Robot.Units
 
   @format {:raw, :I420}
@@ -260,7 +262,7 @@ defmodule BB.Camera.Synthetic do
 
   defp deliver(state) do
     frame =
-      Frame.new!(
+      Message.new!(Frame, camera_name(state),
         format: state.stream_info.format,
         width: state.stream_info.width,
         height: state.stream_info.height,
