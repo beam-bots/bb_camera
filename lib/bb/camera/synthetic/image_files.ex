@@ -10,9 +10,11 @@ defmodule BB.Camera.Synthetic.ImageFiles do
   # evision is optional and looked for when a camera starts, not when this
   # module compiles, so adding it to a project that already built bb_camera
   # works without forcing bb_camera to recompile. A build without it would
-  # otherwise warn about every call below, which `evision_available?/0`
-  # guards at runtime.
+  # otherwise have the compiler and dialyzer warn about every call to it,
+  # which `evision_available?/0` guards at runtime. Dialyzer's option has to
+  # name the calling functions: it ignores `:no_unknown` set for a module.
   @compile {:no_warn_undefined, [Evision, Evision.Constant, Evision.Mat]}
+  @dialyzer {:no_unknown, [decode: 1, to_i420: 3]}
 
   @type file :: Path.t() | {atom(), Path.t()}
 

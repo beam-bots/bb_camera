@@ -151,10 +151,12 @@ bounding. Nothing in this package does it.
   absent. A compile-time check would bake its absence into `bb_camera`'s
   build, so adding evision to a project later would also need
   `mix deps.compile bb_camera --force`. `BB.Camera.Synthetic.ImageFiles` calls
-  evision directly under `@compile {:no_warn_undefined, ...}`, so a build
-  without it compiles cleanly. Dialyzer run on such a build still reports
-  `unknown_function` for those calls; this package's own build always has
-  evision, so its gate never sees that.
+  evision directly under `@compile {:no_warn_undefined, ...}` and
+  `@dialyzer {:no_unknown, [...]}`, so a build without it compiles and
+  dialyzes cleanly. The dialyzer option names each function that calls
+  evision, because dialyzer only honours `:no_unknown` set on the calling
+  function, not on the module; a new function that calls evision needs
+  adding to it.
 
 ## Tests are event-driven, never timed
 
