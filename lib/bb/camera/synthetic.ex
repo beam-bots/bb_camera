@@ -39,6 +39,22 @@ defmodule BB.Camera.Synthetic do
   its chroma by two in each direction, so the width and height must both be
   even. `:frames` replaces them with your own, which must be `:I420` at the
   configured size.
+
+  `:frames_from_files` replays image files instead - photographs, say, for an
+  estimator to look at - and needs the optional `evision` dependency to decode
+  them. Each entry is a path, or `{app, path}` with `path` relative to that
+  application's priv directory, which is the form that still works in a
+  release:
+
+      sensor :camera,
+             {BB.Camera.Synthetic, clock: {:rate, 5}, frames_from_files: [{:my_app, "dog.jpg"}]}
+
+  The files are decoded once, when the camera starts. Every image is resized
+  to `width` x `height`; a side left out is taken from the first image, rounded
+  down to even. Alpha is dropped and greyscale images are expanded to colour.
+  A file that is missing or can't be decoded stops the camera starting with a
+  `BB.Error.Invalid.Camera.UnreadableImage` naming it, and a missing `evision`
+  with a `BB.Error.Invalid.Camera.MissingDependency`.
   """
 
   import BB.Unit
@@ -46,8 +62,20 @@ defmodule BB.Camera.Synthetic do
 
   use BB.Sensor,
     options_schema: [
-      width: [type: :pos_integer, default: 160, doc: "Frame width; must be even"],
-      height: [type: :pos_integer, default: 120, doc: "Frame height; must be even"],
+      width: [
+        type: :pos_integer,
+        doc: """
+        Frame width; must be even. Defaults to 160, or with `:frames_from_files`
+        to the first image's width rounded down to even
+        """
+      ],
+      height: [
+        type: :pos_integer,
+        doc: """
+        Frame height; must be even. Defaults to 120, or with `:frames_from_files`
+        to the first image's height rounded down to even
+        """
+      ],
       clock: [
         type: {:or, [{:tuple, [{:in, [:rate]}, :any]}, {:in, [:external]}]},
         default: {:rate, 10},
@@ -73,6 +101,14 @@ defmodule BB.Camera.Synthetic do
         type: {:list, :string},
         doc: "Raw `:I420` frames at the configured size to cycle through, instead of the defaults"
       ],
+      frames_from_files: [
+        type: {:list, {:or, [:string, {:tuple, [:atom, :string]}]}},
+        doc: """
+        Image files to decode into frames and cycle through, instead of the
+        defaults. Each is a path, or `{app, path}` relative to `app`'s priv
+        directory. Can't be combined with `:frames`. Needs `evision`
+        """
+      ],
       fail_capture: [
         type: :boolean,
         default: false,
@@ -83,11 +119,13 @@ defmodule BB.Camera.Synthetic do
   use BB.Camera
 
   alias BB.Camera.{Format, Hub, StreamInfo}
+  alias BB.Camera.Synthetic.ImageFiles
   alias BB.Error.Hardware.Camera.CaptureFailed
-  alias BB.Error.Invalid.Camera.FrameSizeMismatch
+  alias BB.Error.Invalid.Camera.{FrameSizeMismatch, UnknownStreamInfo}
   alias BB.Message
   alias BB.Message.Camera.Frame
   alias BB.Robot.Units
+  alias Spark.Options.ValidationError
 
   @format {:raw, :I420}
   @default_frame_count 4
@@ -144,19 +182,25 @@ defmodule BB.Camera.Synthetic do
 
   @impl BB.Camera
   def stream_info(opts) do
-    StreamInfo.new(
-      format: @format,
-      width: Keyword.get(opts, :width, @default_width),
-      height: Keyword.get(opts, :height, @default_height),
-      frame_rate: declared_frame_rate(Keyword.get(opts, :clock, {:rate, 10}))
-    )
+    if Keyword.has_key?(opts, :frames_from_files) and
+         not (Keyword.has_key?(opts, :width) and Keyword.has_key?(opts, :height)) do
+      {:error, UnknownStreamInfo.exception(module: __MODULE__, reason: :size_from_image_files)}
+    else
+      StreamInfo.new(
+        format: @format,
+        width: Keyword.get(opts, :width, @default_width),
+        height: Keyword.get(opts, :height, @default_height),
+        frame_rate: declared_frame_rate(Keyword.get(opts, :clock, {:rate, 10}))
+      )
+    end
   end
 
   @impl BB.Sensor
   def init(opts) do
     opts = Map.new(opts)
 
-    with {:ok, stream_info} <- stream_info(Enum.to_list(opts)),
+    with {:ok, opts} <- load_image_files(opts),
+         {:ok, stream_info} <- stream_info(Enum.to_list(opts)),
          {:ok, frames} <- frames(opts, stream_info) do
       {:ok, hub} =
         Hub.start_link(
@@ -229,6 +273,35 @@ defmodule BB.Camera.Synthetic do
     BB.Loop.cancel(state.loop)
     :ok
   end
+
+  defp load_image_files(%{frames: _, frames_from_files: _}) do
+    {:error,
+     ValidationError.exception(
+       key: :frames_from_files,
+       message: "`frames` and `frames_from_files` can't both be given"
+     )}
+  end
+
+  defp load_image_files(%{frames_from_files: []}) do
+    {:error,
+     ValidationError.exception(
+       key: :frames_from_files,
+       value: [],
+       message: "`frames_from_files` must name at least one file"
+     )}
+  end
+
+  defp load_image_files(%{frames_from_files: files} = opts) do
+    with {:ok, frames, width, height} <-
+           ImageFiles.load(files, Map.get(opts, :width), Map.get(opts, :height)) do
+      {:ok,
+       opts
+       |> Map.delete(:frames_from_files)
+       |> Map.merge(%{frames: frames, width: width, height: height})}
+    end
+  end
+
+  defp load_image_files(opts), do: {:ok, opts}
 
   defp frames(%{frames: frames}, stream_info) when is_list(frames) do
     {:ok, size} = Format.frame_size(stream_info.format, stream_info.width, stream_info.height)

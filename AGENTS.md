@@ -144,6 +144,12 @@ bounding. Nothing in this package does it.
   through `ratio`, which a robot not building a media pipeline shouldn't have
   to accept. `membrane_raw_video_format` is required: it names the pixel
   formats and depends on nothing.
+- **`evision` is optional too**, needed only for `BB.Camera.Synthetic`'s
+  `frames_from_files`. `BB.Camera.Synthetic.ImageFiles` is compiled one of two
+  ways depending on whether it's loaded, so `Synthetic` never calls a module
+  that may not exist and a robot without it gets a
+  `BB.Error.Invalid.Camera.MissingDependency` at start-up instead of an
+  `UndefinedFunctionError`.
 
 ## Tests are event-driven, never timed
 
