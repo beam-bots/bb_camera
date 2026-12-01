@@ -11,6 +11,10 @@ guide assumes you can write an estimator; see the
 [BB state estimation tutorial](https://hexdocs.pm/bb/13-state-estimation.html)
 for the callback contract.
 
+To detect objects with a trained model rather than write your own estimator,
+use [`bb_estimator_object_detection`](https://hexdocs.pm/bb_estimator_object_detection/01-detect-objects-with-a-camera.html),
+which nests under a camera in the same way.
+
 ## Read the frame message
 
 `handle_input/2` receives a `%BB.Message{payload: %BB.Message.Camera.Frame{}}`.
