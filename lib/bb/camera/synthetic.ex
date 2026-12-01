@@ -121,7 +121,7 @@ defmodule BB.Camera.Synthetic do
   alias BB.Camera.{Format, Hub, StreamInfo}
   alias BB.Camera.Synthetic.ImageFiles
   alias BB.Error.Hardware.Camera.CaptureFailed
-  alias BB.Error.Invalid.Camera.{FrameSizeMismatch, UnknownStreamInfo}
+  alias BB.Error.Invalid.Camera.{FrameSizeMismatch, MissingDependency, UnknownStreamInfo}
   alias BB.Message
   alias BB.Message.Camera.Frame
   alias BB.Robot.Units
@@ -292,7 +292,8 @@ defmodule BB.Camera.Synthetic do
   end
 
   defp load_image_files(%{frames_from_files: files} = opts) do
-    with {:ok, frames, width, height} <-
+    with :ok <- require_evision(),
+         {:ok, frames, width, height} <-
            ImageFiles.load(files, Map.get(opts, :width), Map.get(opts, :height)) do
       {:ok,
        opts
@@ -302,6 +303,14 @@ defmodule BB.Camera.Synthetic do
   end
 
   defp load_image_files(opts), do: {:ok, opts}
+
+  defp require_evision do
+    if ImageFiles.evision_available?() do
+      :ok
+    else
+      {:error, MissingDependency.exception(option: :frames_from_files, dependency: :evision)}
+    end
+  end
 
   defp frames(%{frames: frames}, stream_info) when is_list(frames) do
     {:ok, size} = Format.frame_size(stream_info.format, stream_info.width, stream_info.height)

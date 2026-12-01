@@ -120,7 +120,8 @@ defmodule BB.Camera.MixProject do
       {:ex_check, "~> 0.16", only: [:dev, :test], runtime: false},
       {:ex_doc, ">= 0.0.0", only: [:dev, :test], runtime: false},
       {:git_ops, "~> 2.9", only: [:dev, :test], runtime: false},
-      {:igniter, "~> 0.6", only: [:dev, :test], runtime: false}
+      {:igniter, "~> 0.6", only: [:dev, :test], runtime: false},
+      {:mimic, "~> 2.2", only: :test, runtime: false}
     ]
   end
 

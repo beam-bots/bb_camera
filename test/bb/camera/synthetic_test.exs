@@ -4,6 +4,7 @@
 
 defmodule BB.Camera.SyntheticTest do
   use ExUnit.Case, async: false
+  use Mimic
 
   alias BB.Camera
   alias BB.Camera.{Media, Synthetic}
@@ -18,7 +19,8 @@ defmodule BB.Camera.SyntheticTest do
     SizedImageFileCamera
   }
 
-  alias BB.Error.Invalid.Camera.{UnknownStreamInfo, UnreadableImage}
+  alias BB.Camera.Synthetic.ImageFiles
+  alias BB.Error.Invalid.Camera.{MissingDependency, UnknownStreamInfo, UnreadableImage}
   alias BB.Message
   alias BB.Message.Camera.{BeginCapture, EndCapture, Frame}
 
@@ -234,6 +236,15 @@ defmodule BB.Camera.SyntheticTest do
                 file: {:not_an_app, "dog.jpg"},
                 reason: {:unknown_application, :not_an_app}
               }} = init_with(frames_from_files: [{:not_an_app, "dog.jpg"}])
+    end
+
+    test "need evision, and say so when it's missing" do
+      stub(ImageFiles, :evision_available?, fn -> false end)
+
+      assert {:stop, %MissingDependency{option: :frames_from_files, dependency: :evision} = error} =
+               init_with(frames_from_files: ["dog.jpg"])
+
+      assert Exception.message(error) =~ ":evision"
     end
 
     test "can't be combined with `frames`" do
