@@ -11,6 +11,15 @@ See [Conventional Commits](Https://conventionalcommits.org) for commit guideline
 
 <!-- changelog -->
 
+## [v0.4.0](https://github.com/beam-bots/bb_camera/compare/v0.3.0...v0.4.0) (2026-12-02)
+
+
+
+
+### Improvements:
+
+* replay image files from `BB.Camera.Synthetic` with `frames_from_files` (#6) by James Harton
+
 ## [v0.3.0](https://github.com/beam-bots/bb_camera/compare/v0.2.0...v0.3.0) (2026-11-30)
 ### Breaking Changes:
 
