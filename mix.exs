@@ -97,6 +97,10 @@ defmodule BB.Camera.MixProject do
       # isn't building a media pipeline shouldn't have to accept.
       {:membrane_core, "~> 1.3", optional: true},
 
+      # Optional: only `BB.Camera.Synthetic`'s `frames_from_files` needs it, to
+      # decode image files, and it carries OpenCV's native library with it.
+      {:evision, "~> 1.1", optional: true},
+
       # Membrane's `ratio` still declares `decimal ~> 1.6 or ~> 2.0`, which
       # would hold this package's own dev/test tree down on a `decimal` with
       # open DoS advisories. `ratio` treats `decimal` as optional and Membrane
@@ -116,7 +120,8 @@ defmodule BB.Camera.MixProject do
       {:ex_check, "~> 0.16", only: [:dev, :test], runtime: false},
       {:ex_doc, ">= 0.0.0", only: [:dev, :test], runtime: false},
       {:git_ops, "~> 2.9", only: [:dev, :test], runtime: false},
-      {:igniter, "~> 0.6", only: [:dev, :test], runtime: false}
+      {:igniter, "~> 0.6", only: [:dev, :test], runtime: false},
+      {:mimic, "~> 2.2", only: :test, runtime: false}
     ]
   end
 

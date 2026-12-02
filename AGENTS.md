@@ -144,6 +144,19 @@ bounding. Nothing in this package does it.
   through `ratio`, which a robot not building a media pipeline shouldn't have
   to accept. `membrane_raw_video_format` is required: it names the pixel
   formats and depends on nothing.
+- **`evision` is optional too, and detected at runtime**, unlike
+  `membrane_core`. Only `BB.Camera.Synthetic`'s `frames_from_files` needs it,
+  and a camera given that option checks `Code.ensure_loaded?(Evision)` when it
+  starts, failing with `BB.Error.Invalid.Camera.MissingDependency` if it's
+  absent. A compile-time check would bake its absence into `bb_camera`'s
+  build, so adding evision to a project later would also need
+  `mix deps.compile bb_camera --force`. `BB.Camera.Synthetic.ImageFiles` calls
+  evision directly under `@compile {:no_warn_undefined, ...}` and
+  `@dialyzer {:no_unknown, [...]}`, so a build without it compiles and
+  dialyzes cleanly. The dialyzer option names each function that calls
+  evision, because dialyzer only honours `:no_unknown` set on the calling
+  function, not on the module; a new function that calls evision needs
+  adding to it.
 
 ## Tests are event-driven, never timed
 

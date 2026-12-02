@@ -30,7 +30,12 @@ end
 ```
 
 The synthetic camera produces moving grey bars in raw I420. Both dimensions
-must be even. Start an `iex -S mix` session and run:
+must be even. It can replay image files instead, with
+`frames_from_files: [{:my_app, "photo.jpg"}]` for a file in your
+application's `priv` directory, if your project depends on `evision` to
+decode them.
+
+Start an `iex -S mix` session and run:
 
 ```elixir
 {:ok, robot} = CameraRobot.start_link()

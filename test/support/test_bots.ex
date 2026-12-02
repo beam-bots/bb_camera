@@ -171,3 +171,69 @@ defmodule BB.Camera.TestBots.GatedCamera do
     end
   end
 end
+
+defmodule BB.Camera.TestBots.ImageFileCamera do
+  @moduledoc "A camera replaying image files, at the size of the first."
+  use BB
+
+  @fixtures Path.expand("../fixtures", __DIR__)
+
+  settings do
+    name(:bb_camera_image_files)
+  end
+
+  topology do
+    link :head do
+      sensor(
+        :eye,
+        {BB.Camera.Synthetic,
+         clock: :external,
+         frames_from_files:
+           Enum.map(
+             ~w(white.png black.png grey.png transparent_white.png),
+             &Path.join(@fixtures, &1)
+           )}
+      )
+    end
+  end
+end
+
+defmodule BB.Camera.TestBots.SizedImageFileCamera do
+  @moduledoc "A camera replaying an image file at a size it was given."
+  use BB
+
+  settings do
+    name(:bb_camera_sized_image_files)
+  end
+
+  topology do
+    link :head do
+      sensor(
+        :eye,
+        {BB.Camera.Synthetic,
+         clock: :external,
+         width: 4,
+         height: 2,
+         frames_from_files: [Path.expand("../fixtures/white.png", __DIR__)]}
+      )
+    end
+  end
+end
+
+defmodule BB.Camera.TestBots.PrivImageFileCamera do
+  @moduledoc "A camera replaying an image file from an application's priv directory."
+  use BB
+
+  settings do
+    name(:bb_camera_priv_image_files)
+  end
+
+  topology do
+    link :head do
+      sensor(
+        :eye,
+        {BB.Camera.Synthetic, clock: :external, frames_from_files: [{:bb_camera, "white.png"}]}
+      )
+    end
+  end
+end
