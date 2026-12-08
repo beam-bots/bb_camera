@@ -11,6 +11,15 @@ See [Conventional Commits](Https://conventionalcommits.org) for commit guideline
 
 <!-- changelog -->
 
+## [v0.4.1](https://github.com/beam-bots/bb_camera/compare/v0.4.0...v0.4.1) (2026-12-08)
+
+
+
+
+### Improvements:
+
+* add a `Polygon` annotation primitive for regions with holes (#11) by James Harton
+
 ## [v0.4.0](https://github.com/beam-bots/bb_camera/compare/v0.3.0...v0.4.0) (2026-12-02)
 
 
