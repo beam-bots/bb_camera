@@ -20,16 +20,18 @@ defmodule BB.Camera.Annotation.Layer do
   `BB.Camera.Annotation.Circle` and `BB.Camera.Annotation.Text`. Foxglove keeps
   them in a list per kind and draws the kinds in a fixed order; one list
   here lets the implementation choose what goes on top.
+  `BB.Camera.Annotation.Polygon`, a filled region with holes, is a Beam Bots
+  addition that Foxglove has no equivalent for.
   """
 
   import BB.Unit
   import BB.Unit.Option
 
-  alias BB.Camera.Annotation.{Circle, Points, Text}
+  alias BB.Camera.Annotation.{Circle, Points, Polygon, Text}
 
   defstruct [:width, :height, :lifetime, primitives: []]
 
-  @type primitive :: Points.t() | Circle.t() | Text.t()
+  @type primitive :: Points.t() | Polygon.t() | Circle.t() | Text.t()
 
   @type t :: %__MODULE__{
           width: pos_integer(),
@@ -47,7 +49,9 @@ defmodule BB.Camera.Annotation.Layer do
       doc: "How long the layer is shown after capture without a newer one, or `:infinity`"
     ],
     primitives: [
-      type: {:list, {:or, [{:struct, Points}, {:struct, Circle}, {:struct, Text}]}},
+      type:
+        {:list,
+         {:or, [{:struct, Points}, {:struct, Polygon}, {:struct, Circle}, {:struct, Text}]}},
       default: [],
       doc: "What to draw, bottom first; none clears the layer"
     ]

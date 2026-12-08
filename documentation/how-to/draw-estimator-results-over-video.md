@@ -113,12 +113,16 @@ Use these primitives within the layer's `primitives` list:
 | Primitive | Fields to supply |
 |---|---|
 | `BB.Camera.Annotation.Points` | `type` and `points`; optional `outline_color`, `fill_color`, `thickness` |
+| `BB.Camera.Annotation.Polygon` | `rings`: the outer ring, then any holes; optional `outline_color`, `fill_color`, `thickness` |
 | `BB.Camera.Annotation.Circle` | `position` (centre), `diameter`; optional outline/fill colours and `thickness` |
 | `BB.Camera.Annotation.Text` | `position` (label's bottom-left), `text`, `text_color`; optional `background_color`, `font_size` |
 
 `Points.type` is `:points` for dots, `:line_strip` for connected segments,
 `:line_loop` for a closed polygon, or `:line_list` for separate pairs of
-endpoints. `fill_color` fills a line loop. Sizes and line widths are in source
+endpoints. `fill_color` fills a line loop. A line loop fills everything
+inside it, so a region with holes in it - a segmented patch of grass with a
+rock in the middle - is a `Polygon`, whose rings are filled by the even-odd
+rule: a ring inside another cuts a hole. Sizes and line widths are in source
 pixels. A colour is `%{red: r, green: g, blue: b, alpha: a}`, with each channel
 between `0` and `1`; `nil` for an optional colour omits that part of the drawing.
 Primitives draw in list order, later ones on top.

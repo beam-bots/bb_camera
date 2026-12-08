@@ -138,7 +138,10 @@ bounding. Nothing in this package does it.
   primitives, and expires `lifetime` after the capture time in the envelope.
   The primitives copy Foxglove's `ImageAnnotations` - including its origin at
   the top-left *corner* of the top-left pixel - rather than inventing a
-  vocabulary.
+  vocabulary. The one addition is `Polygon`, a region with holes filled by
+  the even-odd rule, because segmentation regions have holes and Foxglove's
+  `:line_loop` fills them in. James approved its shape:
+  `rings: [outer | holes]`, colours and thickness, no per-ring styling.
 - **`membrane_core` is an optional dependency**, and the source element is
   compiled only when it's loaded — Membrane constrains `decimal` to `~> 2.0`
   through `ratio`, which a robot not building a media pipeline shouldn't have

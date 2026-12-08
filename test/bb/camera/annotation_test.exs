@@ -8,7 +8,7 @@ defmodule BB.Camera.AnnotationTest do
   import BB.Unit
 
   alias BB.Camera.Annotation
-  alias BB.Camera.Annotation.{Circle, Layer, Points, Text}
+  alias BB.Camera.Annotation.{Circle, Layer, Points, Polygon, Text}
   alias Spark.Options.ValidationError
 
   defmodule Sighting do
@@ -102,6 +102,42 @@ defmodule BB.Camera.AnnotationTest do
 
     test "new!/1 raises on what new/1 refuses" do
       assert_raise ValidationError, fn -> Layer.new!(width: 1, height: 1) end
+    end
+  end
+
+  describe "polygons" do
+    @outer [{0, 0}, {10, 0}, {10, 10}, {0, 10}]
+    @hole [{3, 3}, {6, 3}, {6, 6}]
+
+    test "take an outer ring and its holes, and go in a layer" do
+      assert {:ok, %Polygon{rings: [@outer, @hole], thickness: 1.0} = polygon} =
+               Polygon.new(rings: [@outer, @hole], fill_color: @red)
+
+      assert {:ok, %Layer{primitives: [^polygon]}} =
+               Layer.new(width: 10, height: 10, lifetime: :infinity, primitives: [polygon])
+    end
+
+    test "need at least one ring" do
+      assert {:error, %ValidationError{key: :rings}} = Polygon.new(rings: [])
+    end
+
+    test "need at least three points in every ring" do
+      assert {:error, %ValidationError{key: :rings, message: message}} =
+               Polygon.new(rings: [@outer, [{0, 0}, {1, 1}]])
+
+      assert message =~ "ring 1"
+    end
+
+    test "need every point to be an {x, y} pair of numbers" do
+      assert {:error, %ValidationError{key: :rings, message: message}} =
+               Polygon.new(rings: [[{0, 0}, {1, 0}, {1, :one}]])
+
+      assert message =~ "ring 0" and message =~ "element 2"
+    end
+
+    test "refuse a colour that isn't one" do
+      assert {:error, %ValidationError{key: :outline_color}} =
+               Polygon.new(rings: [@outer], outline_color: "red")
     end
   end
 
