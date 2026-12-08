@@ -120,7 +120,7 @@ To have a viewer such as `bb_liveview` draw an estimator's results over the
 video, implement `BB.Camera.Annotation` for its result payload, in the
 package that defines the payload. `layer/1` returns a
 `BB.Camera.Annotation.Layer` with the source frame's `width` and `height`,
-a `lifetime`, and `primitives` (`Points`, `Circle`, `Text`) in pixel
+a `lifetime`, and `primitives` (`Points`, `Polygon`, `Circle`, `Text`) in pixel
 coordinates. Each message replaces its layer, an empty one clears it, and a
 layer disappears once `lifetime` has passed since the frame was captured.
 Never publish separate "drawing" messages.
