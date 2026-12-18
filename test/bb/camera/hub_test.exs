@@ -624,6 +624,25 @@ defmodule BB.Camera.HubTest do
       assert published.measured_frame_rate == nil
     end
 
+    test "labels its loop's ticks, to tell them from the driver's own loop", %{hub: hub} do
+      handler_id = "hub-loop-#{:erlang.unique_integer([:positive])}"
+      test_pid = self()
+
+      :telemetry.attach(
+        handler_id,
+        [:bb, :loop, :tick],
+        fn _event, _measurements, metadata, _ -> send(test_pid, {:loop_tick, metadata}) end,
+        nil
+      )
+
+      on_exit(fn -> :telemetry.detach(handler_id) end)
+
+      send(hub, {:tick, 0})
+      send(hub, {:tick, 1_000_000_000})
+
+      assert_receive {:loop_tick, %{robot: GatedCamera, label: :publish}}
+    end
+
     test "reports the frames per second the window actually carried", %{hub: hub} do
       send(hub, {:tick, 0})
       assert_receive {:bb, _, %BB.Message{payload: %CaptureState{measured_frame_rate: nil}}}

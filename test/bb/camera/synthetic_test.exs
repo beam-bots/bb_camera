@@ -12,6 +12,7 @@ defmodule BB.Camera.SyntheticTest do
   alias BB.Camera.TestBots.{
     FailingCamera,
     FreeRunningCamera,
+    HandTickedCamera,
     ImageFileCamera,
     MixedTopology,
     PrivImageFileCamera,
@@ -171,6 +172,39 @@ defmodule BB.Camera.SyntheticTest do
     end
   end
 
+  describe "restarting a rate-clocked capture" do
+    setup do
+      start_supervised!(HandTickedCamera)
+      attach_loop_telemetry(HandTickedCamera)
+      BB.subscribe(HandTickedCamera, [:sensor, :head, :eye])
+      %{camera: BB.Process.whereis(HandTickedCamera, :eye)}
+    end
+
+    test "starts a new run rather than measuring across the time it was stopped",
+         %{camera: camera} do
+      {:ok, session} = Media.open(HandTickedCamera, :eye)
+      assert_receive {:bb, _, %Message{payload: %BeginCapture{}}}
+      send(camera, :tick)
+      send(camera, :tick)
+      assert_receive {:loop_tick, %{label: :capture}}
+
+      Media.close(session)
+      assert_receive {:bb, _, %Message{payload: %EndCapture{}}}
+
+      {:ok, session} = Media.open(HandTickedCamera, :eye)
+      assert_receive {:bb, _, %Message{payload: %BeginCapture{}}}
+      send(camera, :tick)
+
+      # The tick has been handled by the time this call is answered. Measured
+      # from the previous session's last tick, it would have reported an
+      # interval spanning the whole stop.
+      :sys.get_state(camera)
+      refute_received {:loop_tick, %{label: :capture}}
+
+      Media.close(session)
+    end
+  end
+
   describe "frames from files" do
     test "come out at the first image's size, rounded down to even, in order" do
       start_supervised!(ImageFileCamera)
@@ -272,6 +306,26 @@ defmodule BB.Camera.SyntheticTest do
 
     Media.close(session)
     frames
+  end
+
+  defp attach_loop_telemetry(robot) do
+    handler_id = "synthetic-loop-#{:erlang.unique_integer([:positive])}"
+    test_pid = self()
+
+    :telemetry.attach(
+      handler_id,
+      [:bb, :loop, :tick],
+      fn
+        _event, measurements, %{robot: ^robot} = metadata, _ ->
+          send(test_pid, {:loop_tick, Map.merge(measurements, metadata)})
+
+        _event, _measurements, _metadata, _ ->
+          :ok
+      end,
+      nil
+    )
+
+    on_exit(fn -> :telemetry.detach(handler_id) end)
   end
 
   # Every image here is a single flat colour, so one value describes a plane.

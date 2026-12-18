@@ -832,17 +832,15 @@ defmodule BB.Camera.Hub do
   # Publishing capture state
   # ----------------------------------------------------------------------------
 
-  # A loop is built fresh for each session rather than re-armed. `arm/1` keeps
-  # the timestamp of the last tick, so a re-armed loop measures its first
-  # interval of a new session from the last tick of the previous one - the
-  # whole idle gap between them included - and a camera that had been stopped
-  # for an hour would open with a rate near zero. There is nothing to carry
-  # across: a window belongs to the session it was counted in.
+  # A loop is built fresh for each session rather than reset and re-armed,
+  # because having no loop at all between sessions is how the tick handlers
+  # tell a session's tick from a stray one: an externally-clocked loop can be
+  # sent a tick at any time, and one with nowhere to go must not publish.
   defp start_window(state) do
     stop_window(state)
 
     state.bb
-    |> BB.Loop.new(clock: clock_for(state.publish_rate))
+    |> BB.Loop.new(clock: clock_for(state.publish_rate), label: :publish)
     |> BB.Loop.arm()
   end
 
