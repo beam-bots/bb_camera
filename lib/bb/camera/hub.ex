@@ -331,7 +331,7 @@ defmodule BB.Camera.Hub do
        driver_monitor: Process.monitor(driver),
        robot_state: nil,
        runtime_monitor: nil,
-       attached_to: attachment(bb.robot, camera, bb.path),
+       attached_to: attachment(bb.robot, camera),
        stream_info: opts[:stream_info],
        stream_info_generation: 0,
        capture_state: :idle,
@@ -772,15 +772,10 @@ defmodule BB.Camera.Hub do
   # reads it rather than deriving it a second time. It is compile-time data,
   # which means a hub can say where its camera is even when nothing is
   # running.
-  #
-  # Robot-level sensors are the exception: `BB.Robot.Builder` collects only
-  # the ones declared inside the topology, so a camera in the `sensors` block
-  # is absent from `robot.sensors` entirely. Such a sensor has nothing above
-  # it but the robot, which its path says by having no parent in it.
-  defp attachment(robot_module, camera, path) do
+  defp attachment(robot_module, camera) do
     case robot_module.robot() do
       %{sensors: %{^camera => %{attached_to: attached_to}}} -> attached_to
-      _otherwise -> if length(path) < 2, do: :robot
+      _otherwise -> nil
     end
   rescue
     UndefinedFunctionError -> nil
