@@ -132,7 +132,7 @@ Add `bb_camera` to your dependencies:
 ```elixir
 def deps do
   [
-    {:bb, "~> 0.33"},
+    {:bb, "~> 0.39"},
     {:bb_camera, "~> 0.1"}
   ]
 end
@@ -160,7 +160,7 @@ If you want the source element, add both lines:
 ```elixir
 def deps do
   [
-    {:bb, "~> 0.33"},
+    {:bb, "~> 0.39"},
     {:bb_camera, "~> 0.1"},
 
     {:membrane_core, "~> 1.3"},
