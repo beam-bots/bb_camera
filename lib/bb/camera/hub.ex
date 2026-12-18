@@ -768,10 +768,11 @@ defmodule BB.Camera.Hub do
     end
   end
 
-  # The robot struct records where every sensor in the topology hangs, so this
-  # reads it rather than deriving it a second time. It is compile-time data,
-  # which means a hub can say where its camera is even when nothing is
-  # running.
+  # The robot struct records where every declared sensor hangs, robot-level
+  # ones included as `attached_to: :robot`, so this reads it rather than
+  # deriving it a second time. A camera missing from `robot.sensors` was
+  # never declared, and is attached to `nil`. It is compile-time data, which
+  # means a hub can say where its camera is even when nothing is running.
   defp attachment(robot_module, camera) do
     case robot_module.robot() do
       %{sensors: %{^camera => %{attached_to: attached_to}}} -> attached_to
