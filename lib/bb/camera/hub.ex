@@ -331,7 +331,7 @@ defmodule BB.Camera.Hub do
        driver_monitor: Process.monitor(driver),
        robot_state: nil,
        runtime_monitor: nil,
-       attached_to: attachment(bb.robot, camera, bb.path),
+       attached_to: attachment(bb.robot, camera),
        stream_info: opts[:stream_info],
        stream_info_generation: 0,
        capture_state: :idle,
@@ -768,19 +768,15 @@ defmodule BB.Camera.Hub do
     end
   end
 
-  # The robot struct records where every sensor in the topology hangs, so this
-  # reads it rather than deriving it a second time. It is compile-time data,
-  # which means a hub can say where its camera is even when nothing is
-  # running.
-  #
-  # Robot-level sensors are the exception: `BB.Robot.Builder` collects only
-  # the ones declared inside the topology, so a camera in the `sensors` block
-  # is absent from `robot.sensors` entirely. Such a sensor has nothing above
-  # it but the robot, which its path says by having no parent in it.
-  defp attachment(robot_module, camera, path) do
+  # The robot struct records where every declared sensor hangs, robot-level
+  # ones included as `attached_to: :robot`, so this reads it rather than
+  # deriving it a second time. A camera missing from `robot.sensors` was
+  # never declared, and is attached to `nil`. It is compile-time data, which
+  # means a hub can say where its camera is even when nothing is running.
+  defp attachment(robot_module, camera) do
     case robot_module.robot() do
       %{sensors: %{^camera => %{attached_to: attached_to}}} -> attached_to
-      _otherwise -> if length(path) < 2, do: :robot
+      _otherwise -> nil
     end
   rescue
     UndefinedFunctionError -> nil
@@ -832,17 +828,15 @@ defmodule BB.Camera.Hub do
   # Publishing capture state
   # ----------------------------------------------------------------------------
 
-  # A loop is built fresh for each session rather than re-armed. `arm/1` keeps
-  # the timestamp of the last tick, so a re-armed loop measures its first
-  # interval of a new session from the last tick of the previous one - the
-  # whole idle gap between them included - and a camera that had been stopped
-  # for an hour would open with a rate near zero. There is nothing to carry
-  # across: a window belongs to the session it was counted in.
+  # A loop is built fresh for each session rather than reset and re-armed,
+  # because having no loop at all between sessions is how the tick handlers
+  # tell a session's tick from a stray one: an externally-clocked loop can be
+  # sent a tick at any time, and one with nowhere to go must not publish.
   defp start_window(state) do
     stop_window(state)
 
     state.bb
-    |> BB.Loop.new(clock: clock_for(state.publish_rate))
+    |> BB.Loop.new(clock: clock_for(state.publish_rate), label: :publish)
     |> BB.Loop.arm()
   end
 

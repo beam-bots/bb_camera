@@ -58,6 +58,24 @@ defmodule BB.Camera.TestBots.FreeRunningCamera do
   end
 end
 
+defmodule BB.Camera.TestBots.HandTickedCamera do
+  @moduledoc """
+  A rate-clocked camera too slow to tick on its own during a test, so a test
+  can send it each `:tick` itself.
+  """
+  use BB
+
+  settings do
+    name(:bb_camera_hand_ticked)
+  end
+
+  topology do
+    link :head do
+      sensor(:eye, {BB.Camera.Synthetic, clock: {:rate, 0.001}})
+    end
+  end
+end
+
 defmodule BB.Camera.TestBots.GimbalCamera do
   @moduledoc """
   A camera on a joint that moves.

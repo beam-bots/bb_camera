@@ -83,9 +83,10 @@ defmodule BB.Camera.MixProject do
 
   defp deps do
     [
-      # 0.34 for estimator sources, and for `BB.Message.new/4` and
-      # `c:BB.Message.validate/1`, which a frame message is built with.
-      {:bb, bb_dep("~> 0.34")},
+      # 0.39 for `BB.Loop.reset/1` and loop labels, and for robot-level
+      # sensors appearing in `robot.sensors`, which the hub reads a camera's
+      # attachment from.
+      {:bb, bb_dep("~> 0.39")},
 
       # Names raw pixel formats and knows how many bytes a frame of each takes.
       # It depends on nothing, so it brings none of Membrane's dependency

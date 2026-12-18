@@ -220,7 +220,7 @@ defmodule BB.Camera.Synthetic do
          sequence: 0,
          clock: opts.clock,
          fail_capture: opts.fail_capture,
-         loop: BB.Loop.new(opts.bb, clock: loop_clock(opts.clock)),
+         loop: BB.Loop.new(opts.bb, clock: loop_clock(opts.clock), label: :capture),
          capturing?: false
        }}
     else
@@ -240,7 +240,8 @@ defmodule BB.Camera.Synthetic do
 
   def handle_info({:bb_camera, :start_capture}, state) do
     Hub.capture_started(state.hub, state.stream_info)
-    {:noreply, %{state | capturing?: true, loop: BB.Loop.arm(state.loop)}}
+    loop = state.loop |> BB.Loop.cancel() |> BB.Loop.reset() |> BB.Loop.arm()
+    {:noreply, %{state | capturing?: true, loop: loop}}
   end
 
   def handle_info({:bb_camera, :stop_capture}, state) do
